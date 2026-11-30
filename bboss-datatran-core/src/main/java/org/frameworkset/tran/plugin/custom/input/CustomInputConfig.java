@@ -21,6 +21,11 @@ import org.frameworkset.tran.config.InputConfig;
 import org.frameworkset.tran.context.ImportContext;
 import org.frameworkset.tran.plugin.BaseConfig;
 import org.frameworkset.tran.plugin.InputPlugin;
+import org.frameworkset.tran.record.CommonData;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
 
 /**
  * 自定义输入插件：用户自定义数据生成逻辑，然后将生成的数据，推送到数据处理管道
@@ -37,10 +42,11 @@ public class CustomInputConfig extends BaseConfig<CustomInputConfig> implements 
 
 	
 	private CustomDataGenerator customDataGenerator ;
+	private CustomAsynDataGenerator customAsynDataGenerator ;
 	
 	@Override
 	public void build(ImportContext importContext, ImportBuilder importBuilder) {
-		if(customDataGenerator == null){
+		if(customDataGenerator == null && customAsynDataGenerator == null){
 			throw new DataImportException("customDataGenerator can not be null");
 		}
 	}
@@ -90,5 +96,28 @@ public class CustomInputConfig extends BaseConfig<CustomInputConfig> implements 
 	public CustomInputConfig setCustomDataGenerator(CustomDataGenerator customDataGenerator) {
 		this.customDataGenerator = customDataGenerator;
 		return this;
+	}
+	
+	public CustomInputConfig setCustomAsynDataGenerator(CustomAsynDataGenerator customAsynDataGenerator) {
+		this.customAsynDataGenerator = customAsynDataGenerator;
+		return this;
+	}
+	
+	public CustomAsynDataGenerator getCustomAsynDataGenerator() {
+		return customAsynDataGenerator;
+	}
+	
+	public void appendData(Map<String, Object> data){
+		if (customAsynDataGenerator == null) {
+			throw new DataImportException("customAsynDataGenerator can not be null");
+		}
+		customAsynDataGenerator.appendData(data);
+	}
+	
+	public void appendDatas(List<Map<String, Object>> datas){
+		if (customAsynDataGenerator == null) {
+			throw new DataImportException("customAsynDataGenerator can not be null");
+		}
+		customAsynDataGenerator.appendDatas(datas);
 	}
 }

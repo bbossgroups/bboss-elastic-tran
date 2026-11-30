@@ -280,7 +280,6 @@ public abstract class AsynBaseTranResultSet extends  LastValue implements AsynTr
 	/**
 	 * 由 ResultSet 复用，调用方不得跨 next() 保存或跨线程共享
 	 */
-	private  final NextAssert nextAssert = new NextAssert();
 	private  volatile boolean pollStarted;
     @Override
 	public NextAssert next() throws DataImportException {
@@ -290,7 +289,7 @@ public abstract class AsynBaseTranResultSet extends  LastValue implements AsynTr
 //		if(status == STATUS_STOP){
 //			return false;
 //		}
-		nextAssert.reset();
+		NextAssert nextAssert = new NextAssert();
 	
         if(preReachEOFRecord){
             stop(false);

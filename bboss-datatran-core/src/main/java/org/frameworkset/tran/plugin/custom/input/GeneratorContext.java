@@ -35,7 +35,7 @@ public class GeneratorContext {
 	private TaskContext taskContext;
 	/** 数据转换插件实例，负责数据读取和写入的具体执行 */
 	private DataTranPlugin dataTranPlugin;
-	/** 参数映射，传递数据生成过程中所需的额外参数 */
+	/** 参数映射，传递数据生成过程中所需的额外参数,包括增量状态等 */
 	private Map params;
 	
 	public GeneratorContext(ImportContext importContext, CustomInputConfig customInputConfig, 

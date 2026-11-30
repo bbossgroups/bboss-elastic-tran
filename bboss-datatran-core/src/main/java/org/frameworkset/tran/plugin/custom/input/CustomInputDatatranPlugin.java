@@ -85,10 +85,70 @@ public class CustomInputDatatranPlugin extends BaseInputPlugin {
 		
 	}
 	protected void doTran(TaskContext taskContext){
-		CustomResultSet hBaseResultSet = new CustomResultSet(importContext);
-		BaseDataTran baseDataTran = dataTranPlugin.createBaseDataTran(taskContext,hBaseResultSet,null,dataTranPlugin.getCurrentStatus());
-		baseDataTran.initTran();
-		dataTranPlugin.callTran( baseDataTran);
+		CustomAsynDataGenerator customAsynDataGenerator = customInputConfig.getCustomAsynDataGenerator();
+		//普通同步
+		if(customInputConfig.getCustomDataGenerator() != null) {
+			CustomResultSet hBaseResultSet = new CustomResultSet(importContext);
+			BaseDataTran baseDataTran = dataTranPlugin.createBaseDataTran(taskContext, hBaseResultSet, null, dataTranPlugin.getCurrentStatus());
+			baseDataTran.initTran();
+			dataTranPlugin.callTran(baseDataTran);
+		}
+		//异步同步
+		else if(customAsynDataGenerator != null){
+			CustomAsynResultSet customAsynResultSet = new CustomAsynResultSet(this.importContext);
+//		final CountDownLatch countDownLatch = new CountDownLatch(1);
+			final BaseDataTran customDataTran = dataTranPlugin.createBaseDataTran( taskContext,customAsynResultSet,null,dataTranPlugin.getCurrentStatus());
+//		dataTranPlugin.setHasTran();
+			Thread tranThread = null;
+			try {
+				tranThread = new Thread(new Runnable() {
+					@Override
+					public void run() {
+						try {
+							customDataTran.tran();
+							dataTranPlugin.afterCall(taskContext);
+						}
+						catch (DataImportException dataImportException){
+							logger.error("",dataImportException);
+							dataTranPlugin.throwException(  taskContext,  dataImportException);
+							customDataTran.stop2ndClearResultsetQueue(true);
+							importContext.finishAndWaitTran(dataImportException);
+						}
+						catch (RuntimeException dataImportException){
+							logger.error("",dataImportException);
+							dataTranPlugin.throwException(  taskContext,  dataImportException);
+							customDataTran.stop2ndClearResultsetQueue(true);
+							importContext.finishAndWaitTran(dataImportException);
+						}
+						catch (Throwable dataImportException){
+							logger.error("",dataImportException);
+							DataImportException dataImportException_ = ImportExceptionUtil.buildDataImportException(importContext,dataImportException);
+							dataTranPlugin.throwException(  taskContext, dataImportException_);
+							customDataTran.stop2ndClearResultsetQueue(true);
+							importContext.finishAndWaitTran(dataImportException);
+						}
+					}
+				},"custom-input-dataTran");
+				tranThread.start();
+				customAsynDataGenerator.setCustomAsynResultSet(customAsynResultSet);
+				 
+			} catch (DataImportException e) {
+				customDataTran.stop2ndClearResultsetQueue(true);
+				throw e;
+			} catch (Exception e) {
+				customDataTran.stop2ndClearResultsetQueue(true);
+				throw ImportExceptionUtil.buildDataImportException(importContext,e);
+			}
+			finally {
+//			kafkaResultSet.reachEend();
+//			try {
+//				countDownLatch.await();
+//			} catch (InterruptedException e) {
+//				if(logger.isErrorEnabled())
+//					logger.error("",e);
+//			}
+			}
+		}
 	}
 	 
 	@Override

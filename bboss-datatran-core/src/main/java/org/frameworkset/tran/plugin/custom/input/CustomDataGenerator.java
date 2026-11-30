@@ -15,9 +15,6 @@ package org.frameworkset.tran.plugin.custom.input;
  * limitations under the License.
  */
 
-import org.frameworkset.tran.context.ImportContext;
-import org.frameworkset.tran.schedule.TaskContext;
-
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -27,12 +24,10 @@ import java.util.Map;
  * @author biaoping.yin
  * @Date 2026/11/24
  */
-public interface CustomDataGenerator {
+public interface CustomDataGenerator extends MetaDatasInterface{
 	List<Map<String, Object>> generateData(GeneratorContext generatorContext);
 	
-	default Map<String, Object> getMetaDatas(Map<String, Object> data){
-		return new LinkedHashMap<>();
-	}
+
 	/**
 	 * 是否分页获取数据，如果是，分页起始位置和分页大小需要CustomDataGenerator自行维护
 	 * @return

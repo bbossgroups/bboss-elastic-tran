@@ -20,7 +20,6 @@ import org.frameworkset.tran.context.ImportContext;
 import org.frameworkset.tran.exception.ImportExceptionUtil;
 import org.frameworkset.tran.record.NextAssert;
 import org.frameworkset.tran.record.TranMetaDataLazeLoad;
-import org.frameworkset.tran.schedule.TaskContext;
 
 import java.util.List;
 import java.util.Map;
@@ -66,13 +65,12 @@ public class CustomResultSet extends LastValue implements TranResultSet {
 
 
 
-	private final static NextAssert nextAssert = new NextAssert();
 
 	@Override
 	public NextAssert next() throws DataImportException {
-        
+		NextAssert nextAssert = new NextAssert();
 		try {
-			nextAssert.reset();
+			
 			if(isStop() || importContext.getInputPlugin().isStopCollectData() )
 				return nextAssert;
 			if(first){

@@ -37,15 +37,15 @@ import java.util.Map;
 public class CustomRecord extends BaseRecord{
 	private static Logger logger = LoggerFactory.getLogger(CustomRecord.class);
  	private Map data;
-	private CustomDataGenerator customDataGenerator;
-	public CustomRecord(TaskContext taskContext, ImportContext importContext,Map data,CustomDataGenerator customDataGenerator){
+	private MetaDatasInterface metaDatasInterface;
+	public CustomRecord(TaskContext taskContext, ImportContext importContext,Map data,MetaDatasInterface metaDatasInterface){
 		super(taskContext,  importContext);
 		this.data = data;
-		this.customDataGenerator = customDataGenerator;
+		this.metaDatasInterface = metaDatasInterface;
         initMetaDatas();
     }
     private void initMetaDatas() {
-        Map<String, Object> tmp = customDataGenerator.getMetaDatas(  data);
+        Map<String, Object> tmp = metaDatasInterface.getMetaDatas(  data);
 		if(tmp != null && !tmp.isEmpty()){
 			this.setMetaDatas(tmp);
 		}
