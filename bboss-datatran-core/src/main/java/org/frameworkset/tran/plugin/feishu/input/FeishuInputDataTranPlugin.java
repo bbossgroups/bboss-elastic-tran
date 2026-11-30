@@ -201,7 +201,7 @@ public class FeishuInputDataTranPlugin extends BasePlugin implements InputPlugin
         FeishuTranResultset feishuTranResultset = new FeishuTranResultset(queryAction,importContext);
 		feishuTranResultset.init();
 		BaseDataTran httpDataTran = dataTranPlugin.createBaseDataTran(taskContext,feishuTranResultset,null,dataTranPlugin.getCurrentStatus());//new BaseElasticsearchDataTran( taskContext,mongoDB2ESResultSet,importContext,targetImportContext,this.currentStatus);
-		httpDataTran.initTran();
+//		httpDataTran.initTran();
         dataTranPlugin.callTran( httpDataTran);
 	}
     @Override

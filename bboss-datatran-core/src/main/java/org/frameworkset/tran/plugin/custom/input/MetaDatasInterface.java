@@ -25,6 +25,6 @@ import java.util.Map;
  */
 public interface MetaDatasInterface {
 	default Map<String, Object> getMetaDatas(Map<String, Object> data){
-		return new LinkedHashMap<>();
+		return null;
 	}
 }

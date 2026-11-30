@@ -16,6 +16,8 @@ package org.frameworkset.tran.plugin.custom.input;
  */
 
 import org.frameworkset.tran.DataImportException;
+import org.frameworkset.tran.DataTranPlugin;
+import org.frameworkset.tran.DataTranPluginImpl;
 import org.frameworkset.tran.config.ImportBuilder;
 import org.frameworkset.tran.config.InputConfig;
 import org.frameworkset.tran.context.ImportContext;
@@ -26,6 +28,8 @@ import org.frameworkset.tran.record.CommonData;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+
+import static org.frameworkset.tran.metrics.job.MetricsConfig.DEFAULT_metricsInterval;
 
 /**
  * 自定义输入插件：用户自定义数据生成逻辑，然后将生成的数据，推送到数据处理管道
@@ -39,16 +43,31 @@ public class CustomInputConfig extends BaseConfig<CustomInputConfig> implements 
 	private CustomPluginDestroy customPluginDestroy;
 	private StatusTableIdInit statusTableIdInit;
 	
-
+	
+	/**
+	 * 默认十分钟执行一次拦截器监控数据afterCall方法
+	 */
+	private long metricsInterval = DEFAULT_metricsInterval;
 	
 	private CustomDataGenerator customDataGenerator ;
 	private CustomAsynDataGenerator customAsynDataGenerator ;
+	private boolean async;
 	
 	@Override
 	public void build(ImportContext importContext, ImportBuilder importBuilder) {
 		if(customDataGenerator == null && customAsynDataGenerator == null){
 			throw new DataImportException("customDataGenerator can not be null");
 		}
+		else if(customDataGenerator != null && customAsynDataGenerator != null){
+			throw new DataImportException("customDataGenerator and customAsynDataGenerator can not be not null at the same time");
+		}
+		if(customAsynDataGenerator != null){
+			async = true;
+		}
+	}
+	
+	public boolean isAsync() {
+		return async;
 	}
 	
 	@Override
@@ -113,11 +132,29 @@ public class CustomInputConfig extends BaseConfig<CustomInputConfig> implements 
 		}
 		customAsynDataGenerator.appendData(data);
 	}
-	
+	@Override
+	public DataTranPlugin buildDataTranPlugin(ImportContext importContext){
+		if(async) {
+			DataTranPlugin dataTranPlugin = new CustomDataTranPluginImpl(importContext);
+			return dataTranPlugin;
+		}
+		else{
+			return new DataTranPluginImpl(importContext);
+		}
+	}
 	public void appendDatas(List<Map<String, Object>> datas){
 		if (customAsynDataGenerator == null) {
 			throw new DataImportException("customAsynDataGenerator can not be null");
 		}
 		customAsynDataGenerator.appendDatas(datas);
 	}
+	public long getMetricsInterval() {
+		return metricsInterval;
+	}
+	
+	public CustomInputConfig setMetricsInterval(long metricsInterval) {
+		this.metricsInterval = metricsInterval;
+		return this;
+	}
+	
 }

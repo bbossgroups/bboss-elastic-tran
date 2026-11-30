@@ -206,7 +206,7 @@ public class MongoDBInputDatatranPlugin extends BaseInputPlugin {
 	protected  void doTran(MongoCursor dbCursor, TaskContext taskContext){
 		MongoDBResultSet mongoDB2ESResultSet = new MongoDBResultSet(importContext,dbCursor);
 		BaseDataTran mongoDB2ESDataTran = dataTranPlugin.createBaseDataTran(taskContext,mongoDB2ESResultSet,null,dataTranPlugin.getCurrentStatus());//new BaseElasticsearchDataTran( taskContext,mongoDB2ESResultSet,importContext,targetImportContext,this.currentStatus);
-		mongoDB2ESDataTran.initTran();
+//		mongoDB2ESDataTran.initTran();
         dataTranPlugin.callTran( mongoDB2ESDataTran);
 	}
 	private void increamentImportData( TaskContext taskContext) throws Exception {

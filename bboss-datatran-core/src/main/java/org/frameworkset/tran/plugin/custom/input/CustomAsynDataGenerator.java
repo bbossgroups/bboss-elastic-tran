@@ -51,11 +51,15 @@ public class CustomAsynDataGenerator implements MetaDatasInterface{
 	
 	public void appendDatas(List<Map<String, Object>> datas){
 		try {
-			countDownLatch.await();
+			countDownLatch.await(3000L, java.util.concurrent.TimeUnit.MILLISECONDS);
 		} catch (InterruptedException e) {
 			Thread.currentThread().interrupt();
 			throw new DataImportException("",e);
 		}
-		customAsynResultSet.appendData(new CommonData(datas));
+		if(customAsynResultSet != null) {
+			customAsynResultSet.appendData(new CommonData(datas));
+		}
+		else
+			throw new DataImportException("Please set customAsynResultSet");
 	}
 }

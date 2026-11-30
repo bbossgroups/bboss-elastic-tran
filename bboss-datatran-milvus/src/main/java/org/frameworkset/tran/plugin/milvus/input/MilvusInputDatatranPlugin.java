@@ -138,7 +138,7 @@ public class MilvusInputDatatranPlugin extends BaseInputPlugin {
 	protected  void doTran(BuildMilvusResultSetFunction buildMilvusResultSetFunction, TaskContext taskContext){
         MilvusResultSet milvusResultSet = buildMilvusResultSetFunction.buildMilvusResultSet();
 		BaseDataTran baseDataTran = dataTranPlugin.createBaseDataTran(taskContext,milvusResultSet,null,dataTranPlugin.getCurrentStatus());//new BaseElasticsearchDataTran( taskContext,mongoDB2ESResultSet,importContext,targetImportContext,this.currentStatus);
-        baseDataTran.initTran();
+//        baseDataTran.initTran();
         dataTranPlugin.callTran( baseDataTran);
 	}
  

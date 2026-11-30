@@ -215,7 +215,7 @@ public class HttpInputDataTranPlugin extends BasePlugin implements InputPlugin {
         ParrelHttpTranResultset httpTranResultset = new ParrelHttpTranResultset(queryActions,importContext,blockedExecutor);
         httpTranResultset.init();
         BaseDataTran httpDataTran = dataTranPlugin.createBaseDataTran(taskContext,httpTranResultset,null,dataTranPlugin.getCurrentStatus());
-        httpDataTran.initTran();
+//        httpDataTran.initTran();
         dataTranPlugin.callTran( httpDataTran);
     }
 	protected  void doTran(QueryAction queryAction, TaskContext taskContext){
@@ -223,7 +223,7 @@ public class HttpInputDataTranPlugin extends BasePlugin implements InputPlugin {
 		HttpTranResultset httpTranResultset = new HttpTranResultset(queryAction,importContext);
 		httpTranResultset.init();
 		BaseDataTran httpDataTran = dataTranPlugin.createBaseDataTran(taskContext,httpTranResultset,null,dataTranPlugin.getCurrentStatus());//new BaseElasticsearchDataTran( taskContext,mongoDB2ESResultSet,importContext,targetImportContext,this.currentStatus);
-		httpDataTran.initTran();
+//		httpDataTran.initTran();
         dataTranPlugin.callTran( httpDataTran);
 	}
 	private void increamentImportData( TaskContext taskContext) throws Exception {

@@ -85,16 +85,17 @@ public class CustomInputDatatranPlugin extends BaseInputPlugin {
 		
 	}
 	protected void doTran(TaskContext taskContext){
-		CustomAsynDataGenerator customAsynDataGenerator = customInputConfig.getCustomAsynDataGenerator();
+		
 		//普通同步
-		if(customInputConfig.getCustomDataGenerator() != null) {
+		if(!customInputConfig.isAsync()) {
 			CustomResultSet hBaseResultSet = new CustomResultSet(importContext);
 			BaseDataTran baseDataTran = dataTranPlugin.createBaseDataTran(taskContext, hBaseResultSet, null, dataTranPlugin.getCurrentStatus());
-			baseDataTran.initTran();
+//			baseDataTran.initTran();
 			dataTranPlugin.callTran(baseDataTran);
 		}
 		//异步同步
-		else if(customAsynDataGenerator != null){
+		else {
+			CustomAsynDataGenerator customAsynDataGenerator = customInputConfig.getCustomAsynDataGenerator();
 			CustomAsynResultSet customAsynResultSet = new CustomAsynResultSet(this.importContext);
 //		final CountDownLatch countDownLatch = new CountDownLatch(1);
 			final BaseDataTran customDataTran = dataTranPlugin.createBaseDataTran( taskContext,customAsynResultSet,null,dataTranPlugin.getCurrentStatus());
