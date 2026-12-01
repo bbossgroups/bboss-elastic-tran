@@ -89,7 +89,8 @@ public class TaskCall implements Runnable {
                 wrapedExportResultHandler.handleException(taskCommand, e);
             }
             catch (Exception ee){
-                logger.warn("",e);
+				logger.warn("",e);
+                logger.warn("",ee);
             }
         }
     }

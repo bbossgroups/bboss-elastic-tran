@@ -179,6 +179,7 @@ public class TaskCommandImpl extends BaseTaskCommand< String> {
             else{
                 writer.write(",\"version_type\":");
             }
+			writer.write("\"");
             writer.write(String.valueOf(versionType));
             writer.write("\"");
         }

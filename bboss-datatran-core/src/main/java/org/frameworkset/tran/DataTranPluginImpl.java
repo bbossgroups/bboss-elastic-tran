@@ -992,7 +992,7 @@ public class DataTranPluginImpl implements DataTranPlugin {
 			}
 
 		}
-        else if(dbConfig.getDataSource() != null){
+        else if(dbConfig != null && dbConfig.getDataSource() != null){
             DBConf temConf = new DBConf();
             temConf.setPoolname(dbConfig.getDbName());
             temConf.setJndiName(dbConfig.getDbName()+"_jndi");

@@ -15,6 +15,7 @@ package org.frameworkset.tran.plugin.mysqlbinlog.input;
  * limitations under the License.
  */
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.frameworkset.util.SimpleStringUtil;
 import com.github.shyiko.mysql.binlog.network.SSLMode;
 import com.github.shyiko.mysql.binlog.network.SSLSocketFactory;
@@ -48,6 +49,7 @@ public class MySQLBinlogConfig extends BaseConfig<MySQLBinlogConfig> implements 
     private String host;
     private int port;
     private String dbUser;
+	@JsonIgnore
     private String dbPassword;
 
     public static final String split = "$$";

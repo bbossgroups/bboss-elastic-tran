@@ -346,7 +346,7 @@ public class CommonRecordTranJob extends BaseTranJob{
 				}
 				if(!hasNext.isHasNext())
 					break;
-                Record resultRecord = new WrappedRecord(tranResultSet);;
+                Record resultRecord = new WrappedRecord(tranResultSet);
 				if(lastValue == null)
 					lastValue = importContext.max(currentLastValueWrapper,resultRecord);
 				else{
