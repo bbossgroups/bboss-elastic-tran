@@ -38,6 +38,13 @@ public class GeneratorContext {
 	/** 参数映射，传递数据生成过程中所需的额外参数,包括增量状态等 */
 	private Map params;
 	
+	
+	
+	/**
+	 * 分页码,从0开始
+	 */
+	private int pageNo;
+	
 	public GeneratorContext(ImportContext importContext, CustomInputConfig customInputConfig, 
 							Map params,
 							TaskContext taskContext, DataTranPlugin dataTranPlugin) {
@@ -65,5 +72,15 @@ public class GeneratorContext {
 	}
 	public DataTranPlugin getDataTranPlugin() {
 		return dataTranPlugin;
+	}
+	public int getPageSize(){
+		return customInputConfig.getPageSize();
+	}
+	public int getPageNo() {
+		return pageNo;
+	}
+	
+	public void setPageNo(int pageNo) {
+		this.pageNo = pageNo;
 	}
 }

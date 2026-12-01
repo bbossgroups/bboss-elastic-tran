@@ -43,6 +43,10 @@ public class CustomInputConfig extends BaseConfig<CustomInputConfig> implements 
 	private CustomPluginDestroy customPluginDestroy;
 	private StatusTableIdInit statusTableIdInit;
 	
+
+	
+	private int pageSize = 1000;
+	
 	
 	/**
 	 * 默认十分钟执行一次拦截器监控数据afterCall方法
@@ -60,6 +64,11 @@ public class CustomInputConfig extends BaseConfig<CustomInputConfig> implements 
 		}
 		else if(customDataGenerator != null && customAsynDataGenerator != null){
 			throw new DataImportException("customDataGenerator and customAsynDataGenerator can not be not null at the same time");
+		}
+		if(customDataGenerator != null && customDataGenerator.isPaging()){
+			if(this.pageSize <= 0){
+				throw new DataImportException("pageSize can not be less than or equal to 0");
+			}
 		}
 		if(customAsynDataGenerator != null){
 			async = true;
@@ -154,6 +163,14 @@ public class CustomInputConfig extends BaseConfig<CustomInputConfig> implements 
 	
 	public CustomInputConfig setMetricsInterval(long metricsInterval) {
 		this.metricsInterval = metricsInterval;
+		return this;
+	}
+	public int getPageSize() {
+		return pageSize;
+	}
+	
+	public CustomInputConfig setPageSize(int pageSize) {
+		this.pageSize = pageSize;
 		return this;
 	}
 	

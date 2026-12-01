@@ -37,8 +37,9 @@ public class CustomResultSet extends LastValue implements TranResultSet {
 //	protected boolean stoped;
 	private CustomInputConfig customInputConfig;
 	private CustomDataGenerator customDataGenerator ;
-	int position = 0;
-	boolean first = true;
+	private int position = 0;
+	private boolean first = true;
+	private int pageNo;
 
  
 	
@@ -79,7 +80,14 @@ public class CustomResultSet extends LastValue implements TranResultSet {
 				GeneratorContext generatorContext = new GeneratorContext(  importContext,   customInputConfig,
 						params,
 						getTaskContext(),   dataTranPlugin);
-				datas = customDataGenerator.generateData(generatorContext);
+				if(customDataGenerator.isPaging()) {
+					generatorContext.setPageNo(pageNo);
+					datas = customDataGenerator.generateData(generatorContext);
+					pageNo ++;
+				}
+				else{
+					datas = customDataGenerator.generateData(generatorContext);
+				}
 				if(datas != null && datas.isEmpty()){
 					datas = null;
 				}
@@ -101,7 +109,9 @@ public class CustomResultSet extends LastValue implements TranResultSet {
 					GeneratorContext generatorContext = new GeneratorContext(  importContext,   customInputConfig,
 							params,
 							getTaskContext(),   dataTranPlugin);
+					generatorContext.setPageNo(pageNo);
 					datas = customDataGenerator.generateData(generatorContext);
+					pageNo ++;
 					if (datas != null && !datas.isEmpty()) {
 						record = datas.get(position++);
 					}
@@ -117,7 +127,7 @@ public class CustomResultSet extends LastValue implements TranResultSet {
 				return nextAssert;
 			}
 		} catch (Exception e) {
-			throw ImportExceptionUtil.buildDataImportException(importContext.getOutputPlugin(),importContext,"Get next hbase result failed:",e);
+			throw ImportExceptionUtil.buildDataImportException(importContext.getOutputPlugin(),importContext,"Get next result failed:",e);
 		}
 
 		return nextAssert;

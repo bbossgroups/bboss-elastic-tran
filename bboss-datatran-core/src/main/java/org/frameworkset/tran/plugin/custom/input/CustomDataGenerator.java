@@ -15,7 +15,6 @@ package org.frameworkset.tran.plugin.custom.input;
  * limitations under the License.
  */
 
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -25,11 +24,18 @@ import java.util.Map;
  * @Date 2026/11/24
  */
 public interface CustomDataGenerator extends MetaDatasInterface{
+	/**
+	 * 获取自定义生成的数据
+	 * 分页模式下：一旦发生错误必须抛出异常，禁止返回 null 或空集合，避免出现死循环
+	 * 
+	 * @param generatorContext
+	 * @return
+	 */
 	List<Map<String, Object>> generateData(GeneratorContext generatorContext);
 	
 
 	/**
-	 * 是否分页获取数据，如果是，分页起始位置和分页大小需要CustomDataGenerator自行维护
+	 * 是否分页获取数据
 	 * @return
 	 */
 	default boolean isPaging(){

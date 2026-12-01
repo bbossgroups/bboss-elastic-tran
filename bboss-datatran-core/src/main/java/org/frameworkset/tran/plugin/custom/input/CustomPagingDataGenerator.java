@@ -27,10 +27,10 @@ import java.util.Map;
  * @Date 2026/11/24
  */
 public interface CustomPagingDataGenerator extends CustomDataGenerator{
-	List<Map<String, Object>> generateData(ImportContext importContext, TaskContext taskContext);
+ 
 	
 	/**
-	 * 分页获取数据，分页起始位置和分页大小需要CustomDataGenerator自行维护
+	 * 分页获取数标识
 	 * @return
 	 */
 	default boolean isPaging(){
