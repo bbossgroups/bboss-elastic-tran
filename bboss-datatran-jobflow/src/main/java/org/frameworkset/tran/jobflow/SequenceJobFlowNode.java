@@ -113,7 +113,9 @@ public class SequenceJobFlowNode extends CompositionJobFlowNode{
      * 作业工作流每次调度执行串行分支节点时，重置串行分支节点执行状态
      */
     public void reset(){
-        this.headerJobFlowNode.reset();
+        if(this.headerJobFlowNode != null){
+            this.headerJobFlowNode.reset();
+        }
         super.reset();
     }
     public JobFlowNodeExecuteContext buildJobFlowNodeExecuteContext() {
