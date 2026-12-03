@@ -62,6 +62,9 @@ public class SequenceJobFlowNodeBuilder extends CompositionJobFlowNodeBuilder<Se
 	 * 清理动态添加的作业节点
 	 */
 	public void removeDynamicJobFlowNodeBuilders(){
+		if(!((SequenceJobFlowNode)this.jobFlowNode).isHasStaticHeader()){
+			this.headerJobFlowNodeBuilder = null;
+		}
 		if(dynamicJobFlowNodeBuilderMap != null && dynamicJobFlowNodeBuilderMap.size() > 0) {
 			Iterator<Map.Entry<String, JobFlowNodeBuilder>> iterator = dynamicJobFlowNodeBuilderMap.entrySet().iterator();
 			while (iterator.hasNext()) {

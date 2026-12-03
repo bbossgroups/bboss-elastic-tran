@@ -16,8 +16,6 @@ package org.frameworkset.tran.jobflow;
  */
 
 import org.apache.commons.collections.CollectionUtils;
-import org.frameworkset.tran.jobflow.builder.CompositionJobFlowNodeBuilder;
-import org.frameworkset.tran.jobflow.builder.ParrelJobFlowNodeBuilder;
 import org.frameworkset.tran.jobflow.context.AssertResult;
 import org.frameworkset.tran.jobflow.context.JobFlowContext;
 import org.frameworkset.tran.jobflow.context.JobFlowNodeExecuteContext;
@@ -89,8 +87,11 @@ public class ParrelJobFlowNode extends CompositionJobFlowNode{
 	
 	
 	private ExecutorService buildThreadPool(){
-        if(blockedExecutor != null)
+        if(blockedExecutor != null){
+            // 动态节点数量变化时，调整线程池大小以适应新的并行度
+            adjustThreadPoolSize();
             return blockedExecutor;
+        }
         synchronized (blockedExecutorLock) {
             if(blockedExecutor == null) {
                 blockedExecutor = ThreadPoolFactory.buildThreadPool("ParrelJobFlowNode["+this.nodeName+"]","ParrelJobFlowNode["+this.nodeName+"]",
@@ -100,6 +101,26 @@ public class ParrelJobFlowNode extends CompositionJobFlowNode{
             }
         }
         return blockedExecutor;
+    }
+
+    /**
+     * 根据当前节点数量动态调整线程池大小。
+     * 当动态节点导致 jobFlowNodes 数量超过线程池 corePoolSize 时，自动扩容。
+     */
+    private void adjustThreadPoolSize(){
+        // 仅存在动态构建时才需要调整线程池大小
+        if(compositionJobFlowNodeBuilder != null && compositionJobFlowNodeBuilder.getDynamicNodeBuilder() != null
+                && blockedExecutor instanceof ThreadPoolExecutor && jobFlowNodes != null){
+            ThreadPoolExecutor executor = (ThreadPoolExecutor) blockedExecutor;
+            int currentSize = jobFlowNodes.size();
+            if(currentSize > executor.getCorePoolSize()){
+                if(logger.isDebugEnabled()){
+                    logger.debug("ParrelJobFlowNode[{}] adjusting thread pool corePoolSize from {} to {}.",
+                        this.nodeName, executor.getCorePoolSize(), currentSize);
+                }
+                executor.setCorePoolSize(currentSize);
+            }
+        }
     }
 
 

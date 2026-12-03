@@ -42,11 +42,7 @@ public abstract class CompositionJobFlowNodeBuilder<T extends CompositionJobFlow
 	
 	protected DynamicNodeBuilder dynamicNodeBuilder;
 	
-	
-	/**
-	 * 并行节点作业配置-动态添加
-	 */
-	protected List<JobFlowNodeBuilder> dynamicRemovedNodeBuilders;
+ 
 	
 	
 	

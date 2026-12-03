@@ -70,8 +70,12 @@ public class SequenceJobFlowNode extends CompositionJobFlowNode{
     public void setHasStaticHeader(boolean hasStaticHeader) {
         this.hasStaticHeader = hasStaticHeader;
     }
-
-    /**
+	
+	public boolean isHasStaticHeader() {
+		return hasStaticHeader;
+	}
+	
+	/**
      * 清除上一轮调度周期中动态添加的子节点，防止周期调度场景下节点无限累积。
      * - 如果有静态 header，将 staticTailNode.nextJobFlowNode 置 null，截断动态链表。
      * - 如果没有静态 header（完全依赖动态节点），将 headerJobFlowNode 置 null。
