@@ -35,12 +35,68 @@ public class SequenceJobFlowNode extends CompositionJobFlowNode{
     private JobFlowNode headerJobFlowNode;    
     
     private SequenceJobFlowNodeContext sequenceJobFlowNodeContext;
-    
+
+    /**
+     * 静态链表的最后一个节点，用于在周期调度场景下截断动态节点。
+     * 在 build() 完成后设置，removeDynamicNodes() 时将其 nextJobFlowNode 置 null。
+     */
+    private JobFlowNode staticTailNode;
+
+    /**
+     * 是否有静态 header 节点。
+     * 如果为 false，说明完全依赖动态节点，每轮执行前需将 headerJobFlowNode 置 null。
+     */
+    private boolean hasStaticHeader = false;
+
     public SequenceJobFlowNode(){
         this.jobFlowNodeType = JobFlowNodeType.SEQUENCE;
         
         sequenceJobFlowNodeContext = new SequenceJobFlowNodeContext(this);
         this.jobFlowNodeContext = sequenceJobFlowNodeContext;
+    }
+
+    /**
+     * 设置静态链表尾节点，在 build() 完成后调用。
+     * @param staticTailNode 静态链表的最后一个节点
+     */
+    public void setStaticTailNode(JobFlowNode staticTailNode) {
+        this.staticTailNode = staticTailNode;
+    }
+
+    /**
+     * 设置是否有静态 header 节点，在 build() 完成后调用。
+     * @param hasStaticHeader 是否有静态 header
+     */
+    public void setHasStaticHeader(boolean hasStaticHeader) {
+        this.hasStaticHeader = hasStaticHeader;
+    }
+
+    /**
+     * 清除上一轮调度周期中动态添加的子节点，防止周期调度场景下节点无限累积。
+     * - 如果有静态 header，将 staticTailNode.nextJobFlowNode 置 null，截断动态链表。
+     * - 如果没有静态 header（完全依赖动态节点），将 headerJobFlowNode 置 null。
+     */
+    @Override
+    public void removeDynamicNodes() {
+        if (hasStaticHeader) {
+            if (staticTailNode != null && staticTailNode.getNextJobFlowNode() != null) {
+                if(logger.isDebugEnabled()) {
+                    logger.debug("SequenceJobFlowNode[{}] truncating dynamic nodes after static tail node[{}].",
+                        this.nodeName, staticTailNode.getNodeId());
+                }
+				staticTailNode.getNextJobFlowNode().stop();
+                staticTailNode.setNextJobFlowNode(null);
+            }
+        } else {
+            if (this.headerJobFlowNode != null) {
+                if(logger.isDebugEnabled()) {
+                    logger.debug("SequenceJobFlowNode[{}] clearing dynamic header node[{}].",
+                        this.nodeName, this.headerJobFlowNode.getNodeId());
+                }
+				this.headerJobFlowNode.stop();
+                this.headerJobFlowNode = null;
+            }
+        }
     }
 
     public SequenceJobFlowNodeContext getSequenceJobFlowNodeContext() {

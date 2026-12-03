@@ -91,7 +91,13 @@ public abstract class CompositionJobFlowNodeBuilder<T extends CompositionJobFlow
                 throw new JobFlowBuilderException("节点不能重复添加到复合节点中");
         }
     }
-
+	
+	/**
+	 * 让子类（如`SequenceJobFlowNodeBuilder` ）在动态构建前重置 builder 级状态
+	 */
+	public void removeDynamicJobFlowNodeBuilders(){
+		
+	}
 	protected void buildDanymicNodes(JobFlowNodeExecuteContext jobFlowNodeExecuteContext){
 		
 	}
@@ -101,7 +107,12 @@ public abstract class CompositionJobFlowNodeBuilder<T extends CompositionJobFlow
 				dynamicNodeBuilder.nodeBuilder(jobFlowNodeExecuteContext);
 			}
 			if (dynamicNodeBuilders != null && dynamicNodeBuilders.size() > 0) {
-			 
+				// 清除上一轮调度周期中动态添加的子节点，防止周期调度场景下节点无限累积
+				if(this.jobFlowNode instanceof CompositionJobFlowNode) {
+					((CompositionJobFlowNode)this.jobFlowNode).removeDynamicNodes();
+				}
+				
+				removeDynamicJobFlowNodeBuilders();
 				buildDanymicNodes(jobFlowNodeExecuteContext);
 				/**
 				 * 标记工作流节点是否已经构建过

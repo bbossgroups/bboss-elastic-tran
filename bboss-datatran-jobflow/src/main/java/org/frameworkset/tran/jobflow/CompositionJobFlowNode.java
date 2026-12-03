@@ -49,7 +49,14 @@ public abstract class CompositionJobFlowNode extends JobFlowNode{
      * @param jobFlowNode
      */
     public abstract void brachComplete(JobFlowNode jobFlowNode,  Throwable e) ;
- 
+
+	/**
+	 * 清除上一轮调度周期中动态添加的子节点，防止周期调度场景下节点无限累积。
+	 * 子类（ParrelJobFlowNode、SequenceJobFlowNode）需实现具体清除逻辑。
+	 */
+	public void removeDynamicNodes() {
+		// 默认空实现，由子类覆盖
+	}
 
     
 }

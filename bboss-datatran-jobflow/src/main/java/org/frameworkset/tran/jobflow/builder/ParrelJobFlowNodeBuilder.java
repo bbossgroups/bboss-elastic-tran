@@ -83,6 +83,8 @@ public class ParrelJobFlowNodeBuilder extends CompositionJobFlowNodeBuilder<Parr
 				parrelJobFlowNode.addJobFlowNode(jobFlowNodeBuilder.buildWrapper(jobFlow,parrelJobFlowNode));
 			}
 		}
+		// 记录静态节点数量，用于周期调度场景下区分静态节点和动态节点
+		parrelJobFlowNode.setStaticNodeCount();
         this.jobFlowNode = parrelJobFlowNode;
         if(this.nextJobFlowNodeBuilder != null){
             JobFlowNode nextJobFlowNode = nextJobFlowNodeBuilder.buildWrapper(jobFlow,compositionJobFlowNode);

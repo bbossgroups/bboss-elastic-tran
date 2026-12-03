@@ -41,10 +41,50 @@ public class ParrelJobFlowNode extends CompositionJobFlowNode{
     private ExecutorService blockedExecutor;
     private Object blockedExecutorLock = new Object();
     private ParrelJobFlowNodeContext parrelJobFlowNodeContext;
+    /**
+     * 构建时静态节点数量，用于区分静态节点和动态节点。
+     * 周期调度场景下，每次动态构建前需清除索引 >= staticNodeCount 的动态节点。
+     */
+    private int staticNodeCount = 0;
+
     public ParrelJobFlowNode(){
         this.jobFlowNodeType = JobFlowNodeType.PARREL;
         this.parrelJobFlowNodeContext = new ParrelJobFlowNodeContext(this);
         this.jobFlowNodeContext = parrelJobFlowNodeContext;
+    }
+
+    /**
+     * 设置静态节点数量，在 build() 完成后调用。
+     */
+    public void setStaticNodeCount() {
+        this.staticNodeCount = this.jobFlowNodes != null?jobFlowNodes.size():0;
+    }
+
+    /**
+     * 获取静态节点数量
+     * @return 静态节点数量
+     */
+    public int getStaticNodeCount() {
+        return staticNodeCount;
+    }
+
+    /**
+     * 清除上一轮调度周期中动态添加的子节点，防止周期调度场景下节点无限累积。
+     * 保留索引 < staticNodeCount 的静态节点，清除索引 >= staticNodeCount 的动态节点。
+     */
+    @Override
+    public void removeDynamicNodes() {
+        if (jobFlowNodes != null && jobFlowNodes.size() > staticNodeCount) {
+            if(logger.isDebugEnabled()) {
+                logger.debug("ParrelJobFlowNode[{}] removing {} dynamic nodes, keeping {} static nodes.",
+                    this.nodeName, jobFlowNodes.size() - staticNodeCount, staticNodeCount);
+            }
+            List<JobFlowNode> subList = jobFlowNodes.subList(staticNodeCount, jobFlowNodes.size());
+			for(JobFlowNode jobFlowNode : subList){
+				jobFlowNode.stop();
+			}
+            subList.clear();
+        }
     }
 	
 	
@@ -359,4 +399,5 @@ public class ParrelJobFlowNode extends CompositionJobFlowNode{
             jobFlowNode.consume();
         }
     }
+	
 }

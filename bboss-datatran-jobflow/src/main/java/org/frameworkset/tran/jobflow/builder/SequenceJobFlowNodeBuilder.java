@@ -20,6 +20,7 @@ import org.frameworkset.tran.jobflow.context.JobFlowNodeExecuteContext;
 import org.frameworkset.tran.jobflow.script.TriggerScriptAPI;
 
 import java.util.ArrayList;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -34,6 +35,13 @@ public class SequenceJobFlowNodeBuilder extends CompositionJobFlowNodeBuilder<Se
     private JobFlowNodeBuilder currentJobFlowNodeBuilder;
     private Map<String,ConditionJobFlowNodeBuilder> conditionJobFlowNodeBuilders = new LinkedHashMap<>();
     private Map<String ,JobFlowNodeBuilder> jobFlowNodeBuilderMap = new LinkedHashMap<>();
+	private Map<String ,JobFlowNodeBuilder> dynamicJobFlowNodeBuilderMap = new LinkedHashMap<>();
+
+    /**
+     * 静态链表的最后一个 builder，用于在周期调度场景下重置 currentJobFlowNodeBuilder。
+     * 在 build() 完成后设置，buildDanymicNodes() 时用于重置指针。
+     */
+    private JobFlowNodeBuilder staticTailJobFlowNodeBuilder;
    
     public SequenceJobFlowNodeBuilder(String nodeId,String nodeName){
         super(nodeId,nodeName,JobFlowNodeType.SEQUENCE);
@@ -50,14 +58,28 @@ public class SequenceJobFlowNodeBuilder extends CompositionJobFlowNodeBuilder<Se
         return jobFlowNodeBuilderMap.get(nodeId);
     }
 	
+	/**
+	 * 清理动态添加的作业节点
+	 */
+	public void removeDynamicJobFlowNodeBuilders(){
+		if(dynamicJobFlowNodeBuilderMap != null && dynamicJobFlowNodeBuilderMap.size() > 0) {
+			Iterator<Map.Entry<String, JobFlowNodeBuilder>> iterator = dynamicJobFlowNodeBuilderMap.entrySet().iterator();
+			while (iterator.hasNext()) {
+				Map.Entry<String, JobFlowNodeBuilder> entry = iterator.next();
+				String nodeId = entry.getKey();
+				jobFlowNodeBuilderMap.remove(nodeId);
+			}
+			dynamicJobFlowNodeBuilderMap.clear();
+		}
+    }
+	
 	@Override
 	protected void buildDanymicNodes(JobFlowNodeExecuteContext jobFlowNodeExecuteContext){
-		
+
 		if(dynamicNodeBuilders != null && dynamicNodeBuilders.size() > 0) {
-//			ParrelJobFlowNode parrelJobFlowNode = (ParrelJobFlowNode)this.jobFlowNode;
-//			for (JobFlowNodeBuilder jobFlowNodeBuilder : dynamicNodeBuilders) {
-//				parrelJobFlowNode.addJobFlowNode(jobFlowNodeBuilder.buildWrapper(parrelJobFlowNode.getJobFlow()));
-//			}
+			// 重置 currentJobFlowNodeBuilder 为静态链表尾部，防止动态节点追加到上一轮动态节点之后
+			this.currentJobFlowNodeBuilder = this.staticTailJobFlowNodeBuilder;
+
 			boolean fromHeader = false;
 			JobFlowNodeBuilder firstNodeBuilder = null;
 			for(JobFlowNodeBuilder jobFlowNodeBuilder : dynamicNodeBuilders){
@@ -72,6 +94,7 @@ public class SequenceJobFlowNodeBuilder extends CompositionJobFlowNodeBuilder<Se
 				this.currentJobFlowNodeBuilder = jobFlowNodeBuilder;
 				if(!jobFlowNodeBuilderMap.containsKey(jobFlowNodeBuilder.getNodeId())) {
 					jobFlowNodeBuilderMap.put(jobFlowNodeBuilder.getNodeId(),jobFlowNodeBuilder);
+					dynamicJobFlowNodeBuilderMap.put(jobFlowNodeBuilder.getNodeId(),jobFlowNodeBuilder);
 				}
 			}
 			SequenceJobFlowNode sequenceJobFlowNode = (SequenceJobFlowNode) this.jobFlowNode;
@@ -81,7 +104,7 @@ public class SequenceJobFlowNodeBuilder extends CompositionJobFlowNodeBuilder<Se
 			else{
 				firstNodeBuilder.buildWrapper(sequenceJobFlowNode.getJobFlow(),sequenceJobFlowNode);
 			}
-			
+
 		}
 	}
     /**
@@ -506,9 +529,16 @@ public class SequenceJobFlowNodeBuilder extends CompositionJobFlowNodeBuilder<Se
         //构建顺序节点链路
 		if(headerJobFlowNodeBuilder != null) {
 			sequenceJobFlowNode.setHeaderJobFlowNode(headerJobFlowNodeBuilder.buildWrapper(jobFlow,sequenceJobFlowNode));
+			sequenceJobFlowNode.setHasStaticHeader(true);
+			// 记录静态链表尾节点，用于周期调度场景下截断动态节点
+			this.staticTailJobFlowNodeBuilder = this.currentJobFlowNodeBuilder;
+			sequenceJobFlowNode.setStaticTailNode(this.currentJobFlowNodeBuilder != null ? this.currentJobFlowNodeBuilder.getJobFlowNode() : null);
 		}
- 
-      
+		else {
+			sequenceJobFlowNode.setHasStaticHeader(false);
+		}
+
+
         if(this.nextJobFlowNodeBuilder != null){
             JobFlowNode nextJobFlowNode = nextJobFlowNodeBuilder.buildWrapper(jobFlow,compositionJobFlowNode);
             this.jobFlowNode.setNextJobFlowNode(nextJobFlowNode);
