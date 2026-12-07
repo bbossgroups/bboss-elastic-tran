@@ -38,7 +38,7 @@ public class IntegerStage extends Stage{
 			}
 		}
 		else if(end == null){
-			if(num >= start)
+			if(start != null && num >= start)
 				return true;
 		}
 		return false;

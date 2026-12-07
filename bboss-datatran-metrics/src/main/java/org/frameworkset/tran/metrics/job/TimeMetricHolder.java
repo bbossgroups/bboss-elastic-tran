@@ -38,7 +38,7 @@ import java.util.concurrent.Future;
  * @version 1.0
  */
 public class TimeMetricHolder extends BaseKeyMetrics{
-	private static Logger logger = LoggerFactory.getLogger(TimeKeyMetrics.class);
+	private static Logger logger = LoggerFactory.getLogger(TimeMetricHolder.class);
 	private String metricsSlotTimeKey;
 	private Date slotTime;
 	private Date lastMetricSlotTime;

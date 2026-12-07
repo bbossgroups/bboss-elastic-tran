@@ -36,9 +36,8 @@ import java.util.concurrent.locks.ReentrantLock;
  * @version 1.0
  */
 public abstract class KeyMetrics extends BaseKeyMetrics implements BaseMetrics {
-	private String metricsName = "TimeMetrics";
+	private String metricsName = "KeyMetrics";
 	private ReentrantLock lock = new ReentrantLock();
-    private MetricsLogAPI metricsLogAPI;
 	private static Logger logger = LoggerFactory.getLogger(KeyMetrics.class);
 	protected void initKeyMetric(KeyMetric keyMetric, MapData data, String metricsKey){
 //		keyMetric.setDataTime(data.metricsDataTime(new MetricKey(metricsKey)));
