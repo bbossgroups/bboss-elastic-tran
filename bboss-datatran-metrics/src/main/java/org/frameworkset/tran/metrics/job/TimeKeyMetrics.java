@@ -254,6 +254,10 @@ public abstract class TimeKeyMetrics implements BaseMetrics {
         return metric(new MetricKey( metricsKey),  data,  metricBuilder);
     }
     public TimeMetric metric(MetricKey metricsKey, MapData data, KeyMetricBuilder metricBuilder)  {
+		/**
+		 * 数据校验必须放在创建和注册时间窗口holder之前，
+		 * 校验不通过时直接返回，避免注册出没有任何指标数据的空holder
+		 */
 		if(!metricBuilder.validateData( data)){
 			if(logger.isDebugEnabled())
 				logger.debug("data validate failed:{}", SimpleStringUtil.object2json(data.getData()));
@@ -271,6 +275,7 @@ public abstract class TimeKeyMetrics implements BaseMetrics {
 		//锁内只收集需要刷写的容器，持久化提交统一放到锁外执行，避免持锁阻塞
 		List<KeyMetricsContainer> flushContainers = new ArrayList<>();
 		TimeMetric metric = null;
+		boolean newHolder = false;
 		write.lock();
 		try {
 
@@ -285,8 +290,22 @@ public abstract class TimeKeyMetrics implements BaseMetrics {
 				timeMetricHolder.setMetricTimeKey(metricsTimeKey);
 				timeMetricHolder.init();
 				timeMetricHolders.put(metricsTimeKey, timeMetricHolder);
+				newHolder = true;
 			}
-			metric = (TimeMetric) timeMetricHolder.metric(metricsKey, data, metricBuilder, flushContainers);
+			try {
+				//数据校验已经在方法入口完成，这里不再重复校验
+				metric = (TimeMetric) timeMetricHolder.metric(metricsKey, data, metricBuilder, flushContainers, true);
+			}
+			catch (RuntimeException e) {
+				/**
+				 * 指标构建或者初始化异常时，本次新建的holder不能残留在容器里，
+				 * 否则后续扫描线程会反复在同一个空holder上失败
+				 */
+				if (newHolder && timeMetricHolder.isEmpty()) {
+					timeMetricHolders.remove(metricsTimeKey);
+				}
+				throw e;
+			}
 		}
 		finally {
 			write.unlock();

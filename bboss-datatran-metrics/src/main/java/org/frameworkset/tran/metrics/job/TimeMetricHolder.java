@@ -97,7 +97,20 @@ public class TimeMetricHolder extends BaseKeyMetrics{
      * @return
      */
     public KeyMetric metric(MetricKey metricsKey, MapData data, KeyMetricBuilder metricBuilder, List<KeyMetricsContainer> flushContainers)  {
-		if(!metricBuilder.validateData( data)){
+        return metric(metricsKey, data, metricBuilder, flushContainers, false);
+    }
+
+    /**
+     * 计算指标
+     * @param metricsKey
+     * @param data
+     * @param metricBuilder
+     * @param flushContainers 非空时，把需要刷写的容器收集进去，由调用方在释放外层锁之后提交持久化
+     * @param validated 调用方在创建holder之前是否已经完成数据校验，为true时不再重复校验
+     * @return
+     */
+    KeyMetric metric(MetricKey metricsKey, MapData data, KeyMetricBuilder metricBuilder, List<KeyMetricsContainer> flushContainers, boolean validated)  {
+		if(!validated && !metricBuilder.validateData( data)){
 			if(logger.isDebugEnabled())
 				logger.debug("data validate failed:{}", SimpleStringUtil.object2json(data.getData()));
 			return null;
@@ -189,6 +202,14 @@ public class TimeMetricHolder extends BaseKeyMetrics{
 	}
 
 	public boolean isTimeWindowOlder(Date slotOldTime){
+		/**
+		 * holder创建之后、第一条指标真正写入之前（例如指标构建、初始化或者数据时间解析异常），
+		 * lastMetricSlotTime还是null，这里按已经超出时间窗口处理，
+		 * 让扫描线程把空holder刷写并摘除，避免空指针导致扫描线程每轮都在同一个holder上失败
+		 */
+		if(lastMetricSlotTime == null){
+			return true;
+		}
 		if(lastMetricSlotTime.before(slotOldTime)){
 			return true;
 		}
