@@ -208,7 +208,7 @@ public class TimeMetricHolder extends BaseKeyMetrics{
 		 * 让扫描线程把空holder刷写并摘除，避免空指针导致扫描线程每轮都在同一个holder上失败
 		 */
 		if(lastMetricSlotTime == null){
-			return true;
+			return false;
 		}
 		if(lastMetricSlotTime.before(slotOldTime)){
 			return true;
