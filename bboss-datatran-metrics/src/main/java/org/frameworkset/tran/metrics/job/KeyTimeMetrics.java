@@ -428,8 +428,8 @@ public abstract class KeyTimeMetrics implements BaseMetrics {
 			 */
 			read.lock();
 			try {
-				batches.addAll(MetricUtil.collectBatches(timeMetrics0, false, persistentDataHolderSize));
-				batches.addAll(MetricUtil.collectBatches(timeMetrics1, false, persistentDataHolderSize));
+				MetricUtil.collectBatches(batches,timeMetrics0, false, persistentDataHolderSize);
+				MetricUtil.collectBatches(batches,timeMetrics1, false, persistentDataHolderSize);
 			} finally {
 				read.unlock();
 			}
@@ -441,8 +441,8 @@ public abstract class KeyTimeMetrics implements BaseMetrics {
 			 */
 			write.lock();
 			try {
-				batches.addAll(MetricUtil.collectBatches(timeMetrics0, true, persistentDataHolderSize));
-				batches.addAll(MetricUtil.collectBatches(timeMetrics1, true, persistentDataHolderSize));
+				MetricUtil.collectBatches(batches,timeMetrics0, true, persistentDataHolderSize);
+				MetricUtil.collectBatches(batches,timeMetrics1, true, persistentDataHolderSize);
 				timeMetrics0.clear();
 				timeMetrics1.clear();
 			} finally {
@@ -453,10 +453,14 @@ public abstract class KeyTimeMetrics implements BaseMetrics {
 		 * 线程池提交和等待全部放到锁外执行，避免持锁阻塞指标写入线程
 		 */
 		List<Future> futures = new ArrayList<>();
+		Future future = null;
 		for(List<KeyMetric> batch:batches){
-			futures.add(metricsPersistent.persistent(batch));
+			future = MetricUtil.persistentQuietly(metricsPersistent,batch,"KeyTimeMetrics.forceFlush");
+			if(future != null) {
+				futures.add(future);
+			}
 		}
-		if(waitComplete){
+		if(waitComplete && futures.size() > 0){
 			MetricUtil.awaitFutures(futures);
 		}
 		logger.info("Force Flush keytimemetrics complete elapse:{} ms.",System.currentTimeMillis() - s);

@@ -251,7 +251,7 @@ public abstract class TimeMetrics implements BaseMetrics{
 			 */
 			read.lock();
 			try {
-				batches.addAll(MetricUtil.collectBatches(timeMetrics, false, persistentDataHolderSize));
+				MetricUtil.collectBatches(batches,timeMetrics, false, persistentDataHolderSize);
 			} finally {
 				read.unlock();
 			}
@@ -263,7 +263,7 @@ public abstract class TimeMetrics implements BaseMetrics{
 			 */
 			write.lock();
 			try {
-				batches.addAll(MetricUtil.collectBatches(timeMetrics, true, persistentDataHolderSize));
+				MetricUtil.collectBatches(batches,timeMetrics, true, persistentDataHolderSize);
 				timeMetrics.clear();
 			} finally {
 				write.unlock();
@@ -273,13 +273,13 @@ public abstract class TimeMetrics implements BaseMetrics{
 		 * 线程池提交和等待全部放到锁外执行，避免持锁阻塞指标写入线程；
 		 * 提交失败只记录错误日志，不能把持久化线程池的异常抛给调用方（作业完成回调线程）
 		 */
-		List<Future> futures = new ArrayList<>(batches.size());
+		List<Future> futures = new ArrayList<>();
 		for(List<KeyMetric> batch:batches){
 			Future future = MetricUtil.persistentQuietly(metricsPersistent, batch, "TimeMetrics");
 			if(future != null)
 				futures.add(future);
 		}
-		if(waitComplete){
+		if(waitComplete && futures.size() > 0){
 			MetricUtil.awaitFutures(futures);
 		}
         logger.info("Force Flush timemetrics complete elapse:{} ms.",System.currentTimeMillis() - s);

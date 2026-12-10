@@ -22,11 +22,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.text.DateFormat;
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.Date;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Future;
 
@@ -96,10 +92,12 @@ public abstract class MetricUtil {
 	 * @return 持久化批次
 	 * todo need testing
 	 */
-	public static List<List<KeyMetric>> collectBatches(Map<String,Map<String,TimeMetric>> source, boolean freeze, int batchSize){
-		List<List<KeyMetric>> batches = new ArrayList<>();
+	public static void collectBatches(List<List<KeyMetric>> batches,Map<String,Map<String,TimeMetric>> source, boolean freeze, int batchSize){
 		if(source == null || source.isEmpty())
-			return batches;
+			return ;
+		
+		List<KeyMetric> batch = null;
+		
 		for(Map.Entry<String,Map<String,TimeMetric>> entry : source.entrySet()){
 			Map<String,TimeMetric> metricMap = entry.getValue();
 			if(metricMap == null)
@@ -112,16 +110,26 @@ public abstract class MetricUtil {
 					timeMetricMap.freeze();
 				}
 				if(!metricMap.isEmpty()){
-					List<KeyMetric> values = new ArrayList<>(metricMap.values());
-					int size = batchSize > 0 ? batchSize : values.size();
-					for(int i = 0; i < values.size(); i += size){
-						batches.add(new ArrayList<>(values.subList(i, Math.min(i + size, values.size()))));
+					
+					if(batch == null){
+						batch = new ArrayList<>();
 					}
+					Iterator<TimeMetric> iterator = metricMap.values().iterator();
+					while (iterator.hasNext()){
+						if(batch.size() == batchSize){
+							batches.add(batch);
+							batch = new ArrayList<>();
+						}
+						batch.add(iterator.next());
+					}
+
 					metricMap.clear();
 				}
 			}
 		}
-		return batches;
+		if(batch != null && batch.size() > 0){
+			batches.add(batch);
+		}
 	}
 
 	public static String handleChannelId(Map data){
