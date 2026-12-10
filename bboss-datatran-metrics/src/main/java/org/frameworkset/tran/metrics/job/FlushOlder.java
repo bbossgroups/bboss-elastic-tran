@@ -22,10 +22,9 @@ import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.TimeUnit;
 
 /**
- * <p>Description: </p>
- * <p></p>
+ * <p>Description: 时间维度指标老区刷写线程</p>
+ * <p>停止时必须把队列中已经移出主容器的指标全部落库，否则这部分指标将永久丢失</p>
  * <p>Copyright (c) 2020</p>
- * @Date 2022/8/23
  * @author biaoping.yin
  * @version 1.0
  */
@@ -39,46 +38,62 @@ public class FlushOlder  extends Thread{
 		this.keyTimeMetrics = keyTimeMetrics;
 	}
 
-	private boolean stop;
-	private BlockingQueue<Map<String, Map<String, TimeMetric>>> queue = new java.util.concurrent.ArrayBlockingQueue<Map<String,Map<String, TimeMetric>>>(5);
+	private volatile boolean stop;
+	private BlockingQueue<Map<String, Map<String, TimeMetric>>> queue = new java.util.concurrent.ArrayBlockingQueue<Map<String,Map<String,TimeMetric>>>(5);
 	public void add(Map<String,Map<String, TimeMetric>> timeMetrics){
-
-		try {
-			queue.put(timeMetrics);
-		} catch (InterruptedException e) {
-
+		synchronized (this){
+			if(stop){
+				/**
+				 * 刷写线程已经停止，直接同步落库，避免数据进入无人消费的队列后丢失
+				 */
+				keyTimeMetrics.persistentOlder(timeMetrics);
+				return;
+			}
+			try {
+				queue.put(timeMetrics);
+			} catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
+				keyTimeMetrics.persistentOlder(timeMetrics);
+			}
 		}
 	}
 	public void stopFlush(){
-		if(stop)
-			return;
 		synchronized (this){
 			if(stop)
 				return;
 			stop = true;
 		}
-
-
-        try {
-            interrupt();
-            this.join();
-        } catch (InterruptedException e) {
-
-        }
-    }
+		try {
+			interrupt();
+			this.join();
+		} catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+		}
+		/**
+		 * 兜底：正常流程下队列已经被刷写线程排空，这里再检查一次，防止停止瞬间新入队的数据残留
+		 */
+		Map<String,Map<String, TimeMetric>> timeMetrics;
+		while((timeMetrics = queue.poll()) != null){
+			keyTimeMetrics.persistentOlder(timeMetrics);
+		}
+	}
 	public void run(){
 		while (true){
+			Map<String,Map<String, TimeMetric>> timeMetrics = null;
 			try {
-				Map<String,Map<String, TimeMetric>> timeMetrics = queue.poll(10l, TimeUnit.SECONDS);
-				if(timeMetrics != null) {
+				timeMetrics = queue.poll(1L, TimeUnit.SECONDS);
+			} catch (InterruptedException e) {
+				timeMetrics = null;
+			}
+			if(timeMetrics != null) {
+				keyTimeMetrics.persistentOlder(timeMetrics);
+				continue;
+			}
+			if (stop) {
+				//停止时把队列中剩余的指标数据全部落库后再退出
+				while((timeMetrics = queue.poll()) != null){
 					keyTimeMetrics.persistentOlder(timeMetrics);
 				}
-				else {
-					if (stop) {
-						break;
-					}
-				}
-			} catch (InterruptedException e) {
 				break;
 			}
 		}

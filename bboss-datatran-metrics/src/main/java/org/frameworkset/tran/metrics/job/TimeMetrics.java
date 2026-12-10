@@ -26,7 +26,6 @@ import org.slf4j.LoggerFactory;
 
 import java.text.DateFormat;
 import java.util.*;
-import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Future;
 import java.util.concurrent.locks.Lock;
 import java.util.concurrent.locks.ReadWriteLock;
@@ -60,22 +59,22 @@ public abstract class TimeMetrics implements BaseMetrics{
 	 */
 	private Map<String,Map<String, TimeMetric>> timeMetrics = new HashMap<String, Map<String, TimeMetric>>();
 	public Map<String, TimeMetric> getTimeKeyMetrics(String metricsKey){
-		Map<String, TimeMetric> metric = timeMetrics.get(metricsKey);
-		if(metric != null)
-			return metric;
+		/**
+		 * 外层容器是普通HashMap，读写都必须在写锁内完成，
+		 * 不能在锁外做快速路径读取，否则并发扩容时可能读不到指标或者破坏容器结构
+		 */
 		write.lock();
 		try {
-
-			metric = timeMetrics.get(metricsKey);
+			Map<String, TimeMetric> metric = timeMetrics.get(metricsKey);
 			if(metric == null) {
-				metric = new LinkedHashMap<>();
+				metric = new TimeMetricMap();
 				timeMetrics.put(metricsKey, metric);
 			}
+			return metric;
 		}
 		finally {
 			write.unlock();
 		}
-		return metric;
 	}
 
 
@@ -153,27 +152,47 @@ public abstract class TimeMetrics implements BaseMetrics{
 		DateFormat metricTimeDateFormat = dateFormat;
 		String metricsTime = dateFormat.format(time);
 		TimeMetric metric = null;
-		synchronized (metrics) {
-			metric = metrics.get(metricsTime);
-			if (metric == null) {
-				metric = (TimeMetric)metricBuilder.build();
-                metric.setMetricsLogAPI(this.getMetricsLogAPI());
-                MetricUtil.buildMetricTimeField( metric,  data,  time);
-
-				metric.setMetric(metricsKey.getMetricKey());
-				metric.setSlotTime(new Date());
-				metric.setMetricTimeKey(metricsTime);
-//				metric.setMetricSlotTimeKey(data.getMinuteFormat().format(metric.getSlotTime()));
-				try {
-					metric.setDataTime(metricTimeDateFormat.parse(metricsTime));
-				} catch (Exception e) {
-					logger.error("设置指标时间异常",e);
+		while (true) {
+			boolean frozen = false;
+			synchronized (metrics) {
+				/**
+				 * 容器已经被强制刷写流程冻结，说明容器中的数据已经持久化，
+				 * 必须重新获取容器继续累加，否则指标会丢失
+				 */
+				if(metrics instanceof TimeMetricMap && ((TimeMetricMap)metrics).isFrozen()){
+					frozen = true;
 				}
-				metric.init(data);
+				else {
+					metric = metrics.get(metricsTime);
+					if (metric == null) {
+						metric = (TimeMetric)metricBuilder.build();
+						metric.setMetricsLogAPI(this.getMetricsLogAPI());
+						MetricUtil.buildMetricTimeField( metric,  data,  time);
 
-				metrics.put(metricsTime, metric);
+						metric.setMetric(metricsKey.getMetricKey());
+						metric.setSlotTime(new Date());
+						metric.setMetricTimeKey(metricsTime);
+//					metric.setMetricSlotTimeKey(data.getMinuteFormat().format(metric.getSlotTime()));
+						try {
+							metric.setDataTime(metricTimeDateFormat.parse(metricsTime));
+						} catch (Exception e) {
+							logger.error("设置指标时间异常",e);
+						}
+						metric.init(data);
+
+						metrics.put(metricsTime, metric);
+					}
+					metric.increment(data);
+				}
 			}
-			metric.increment(data);
+			if(!frozen){
+				break;
+			}
+			/**
+			 * 必须在释放内层容器锁之后再重新获取容器，否则会与刷写流程
+			 * （持有写锁再申请内层容器锁）形成锁顺序反转的死锁
+			 */
+			metrics = getTimeKeyMetrics(metricsKey.getMetricKey());
 		}
 		return metric;
 
@@ -224,86 +243,42 @@ public abstract class TimeMetrics implements BaseMetrics{
 	 */
     @Override
 	public void forceFlush(boolean cleanMetricsKey,boolean waitComplete){
-		final PersistentDataHolder persistentDataHolder = new PersistentDataHolder();
-		persistentDataHolder.init();
-        List<Future> futures = new ArrayList<>();
         long s = System.currentTimeMillis();
+		List<List<KeyMetric>> batches = new ArrayList<>();
 		if(!cleanMetricsKey) {
+			/**
+			 * 不清理指标key：指标容器保留，后续数据继续累加
+			 */
 			read.lock();
 			try {
-
-				timeMetrics.entrySet().forEach((entry) -> {
-					final Map<String, TimeMetric> metricMap = entry.getValue();
-					synchronized (metricMap) {
-						Iterator<Map.Entry<String, TimeMetric>> iterator = metricMap.entrySet().iterator();
-						while (iterator.hasNext()) {
-							Map.Entry<String, TimeMetric> minutesMetric = iterator.next();
-							TimeMetric metric = minutesMetric.getValue();
-							persistentDataHolder.addKeyMetric(metric);
-							if (persistentDataHolder.size() >= persistentDataHolderSize) {
-                                Future future = metricsPersistent.persistent(persistentDataHolder.getPersistentData());
-                                if(waitComplete){
-                                    futures.add(future);
-                                }
-								persistentDataHolder.init();
-							}
-
-						}
-						metricMap.clear();
-					}
-				});
-
+				batches.addAll(MetricUtil.collectBatches(timeMetrics, false, persistentDataHolderSize));
 			} finally {
 				read.unlock();
 			}
 		}
 		else{
+			/**
+			 * 清理指标key：冻结并摘除所有容器，写入线程检测到容器被冻结后会重新获取容器，
+			 * 避免把指标写入已经持久化过的孤儿容器
+			 */
 			write.lock();
 			try {
-
-				timeMetrics.entrySet().forEach((entry) -> {
-					final Map<String, TimeMetric> metricMap = entry.getValue();
-					synchronized (metricMap) {
-						Iterator<Map.Entry<String, TimeMetric>> iterator = metricMap.entrySet().iterator();
-						while (iterator.hasNext()) {
-							Map.Entry<String, TimeMetric> minutesMetric = iterator.next();
-							TimeMetric metric = minutesMetric.getValue();
-							persistentDataHolder.addKeyMetric(metric);
-							if (persistentDataHolder.size() >= persistentDataHolderSize) {
-                                Future future = metricsPersistent.persistent(persistentDataHolder.getPersistentData());
-                                if(waitComplete){
-                                    futures.add(future);
-                                }
-								persistentDataHolder.init();
-							}
-
-						}
-						metricMap.clear();
-					}
-				});
+				batches.addAll(MetricUtil.collectBatches(timeMetrics, true, persistentDataHolderSize));
 				timeMetrics.clear();
-
 			} finally {
 				write.unlock();
 			}
 		}
-		if(persistentDataHolder.size() > 0) {
-            Future future = metricsPersistent.persistent(persistentDataHolder.getPersistentData());
-            if(waitComplete){
-                futures.add(future);
-            }
-        }
-        if(waitComplete && futures.size() > 0){
-            for(Future future:futures){
-                try {
-                    future.get();
-                } catch (InterruptedException e) {
-
-                } catch (ExecutionException e) {
-                    logger.error("",e);
-                }
-            }
-        }
+		/**
+		 * 线程池提交和等待全部放到锁外执行，避免持锁阻塞指标写入线程
+		 */
+		List<Future> futures = new ArrayList<>();
+		for(List<KeyMetric> batch:batches){
+			futures.add(metricsPersistent.persistent(batch));
+		}
+		if(waitComplete){
+			MetricUtil.awaitFutures(futures);
+		}
         logger.info("Force Flush timemetrics complete elapse:{} ms.",System.currentTimeMillis() - s);
 
 	}

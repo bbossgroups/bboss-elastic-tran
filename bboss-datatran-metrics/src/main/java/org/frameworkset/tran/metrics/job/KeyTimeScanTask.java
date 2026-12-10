@@ -34,7 +34,7 @@ public class KeyTimeScanTask extends Thread{
 	private MetricsConfig metricsConfig;
 	private KeyMetricsPersistent metricsPersistent;
 	private KeyTimeMetrics metrics;
-	private boolean stoped;
+	private volatile boolean stoped;
 	public KeyTimeScanTask(String tname){
 		super(tname);
 	}
@@ -72,10 +72,15 @@ public class KeyTimeScanTask extends Thread{
 			if(stoped) {
 				break;
 			}
-
-			Collection<KeyMetric> persistentMetrics = metrics.scanPersistentMetrics();
-			if(persistentMetrics.size() > 0)
-				metricsPersistent.persistent(persistentMetrics);
+			try {
+				Collection<KeyMetric> persistentMetrics = metrics.scanPersistentMetrics();
+				if(persistentMetrics.size() > 0)
+					metricsPersistent.persistent(persistentMetrics);
+			}
+			catch (Throwable e) {
+				//扫描/提交过程出现异常不允许中断扫描线程，否则后续指标将永远不会被持久化
+				logger.error("Scan persistent keytime metrics failed, metrics will be scanned in next round.",e);
+			}
 
 		}
 //		Collection< KeyMetric> persistentMetrics = metrics.getTimeKeyMetrics();

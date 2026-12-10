@@ -15,12 +15,19 @@ package org.frameworkset.tran.metrics.job;
  * limitations under the License.
  */
 
+import org.frameworkset.tran.metrics.entity.KeyMetric;
 import org.frameworkset.tran.metrics.entity.MapData;
 import org.frameworkset.tran.metrics.entity.TimeMetric;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.text.DateFormat;
+import java.util.ArrayList;
 import java.util.Date;
+import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Future;
 
 /**
  * <p>Description: </p>
@@ -31,6 +38,72 @@ import java.util.Map;
  * @version 1.0
  */
 public abstract class MetricUtil {
+	private static Logger logger = LoggerFactory.getLogger(MetricUtil.class);
+
+	/**
+	 * 等待所有持久化任务完成，避免调用方（尤其是stopMetrics）在数据尚未落库时返回。
+	 * 中断时恢复中断标志并终止后续等待，不能恢复标志后继续阻塞等待，否则线程无法按时退出。
+	 * @param futures
+	 */
+	public static void awaitFutures(List<Future> futures){
+		if(futures == null || futures.isEmpty())
+			return;
+		for(Future future:futures){
+			if(future == null)
+				continue;
+			try {
+				future.get();
+			}
+			catch (InterruptedException e){
+				Thread.currentThread().interrupt();
+				logger.warn("Wait metrics persistent interrupted, unfinished persistent tasks:{}.", futures.size());
+				break;
+			}
+			catch (ExecutionException e){
+				logger.error("Metrics persistent failed.", e.getCause() != null ? e.getCause() : e);
+			}
+		}
+	}
+
+	/**
+	 * 收集时间维度指标数据并转换成持久化批次，所有操作都在调用方持有的分区锁内完成，
+	 * 返回的批次由调用方在释放锁之后提交到持久化线程池，避免持锁执行可能阻塞的提交动作。
+	 *
+	 * @param source 时间维度指标容器
+	 * @param freeze true 时冻结内层指标容器，表示该容器已从主容器中移除，后续写入线程需要重新获取容器，
+	 *               防止出现"持久化后又继续累加"的孤儿容器
+	 * @param batchSize 单个持久化批次的最大数据量
+	 * @return 持久化批次
+	 * todo need testing
+	 */
+	public static List<List<KeyMetric>> collectBatches(Map<String,Map<String,TimeMetric>> source, boolean freeze, int batchSize){
+		List<List<KeyMetric>> batches = new ArrayList<>();
+		if(source == null || source.isEmpty())
+			return batches;
+		for(Map.Entry<String,Map<String,TimeMetric>> entry : source.entrySet()){
+			Map<String,TimeMetric> metricMap = entry.getValue();
+			if(metricMap == null)
+				continue;
+			synchronized (metricMap){
+				if(freeze && metricMap instanceof TimeMetricMap){
+					TimeMetricMap timeMetricMap = (TimeMetricMap)metricMap;
+					if(timeMetricMap.isFrozen())//已经被其他线程接管
+						continue;
+					timeMetricMap.freeze();
+				}
+				if(!metricMap.isEmpty()){
+					List<KeyMetric> values = new ArrayList<>(metricMap.values());
+					int size = batchSize > 0 ? batchSize : values.size();
+					for(int i = 0; i < values.size(); i += size){
+						batches.add(new ArrayList<>(values.subList(i, Math.min(i + size, values.size()))));
+					}
+					metricMap.clear();
+				}
+			}
+		}
+		return batches;
+	}
+
 	public static String handleChannelId(Map data){
 //渠道编码
 		String chanId = (String) data.get("chanId");

@@ -198,64 +198,47 @@ public abstract class TimeKeyMetrics implements BaseMetrics {
 	 */
     @Override
 	public void forceFlush(boolean clearMetricKey,boolean waitComplete){
-//		final Map<String,Map<String,TimeMetric>>  persistentData = new HashMap<String,Map<String,TimeMetric>>();
 		long s = System.currentTimeMillis();
 		logger.info("Force Flush timemetrics start.");
-		List<String> emptyHolder = new ArrayList<>();
-        List<Future> futures = new ArrayList<>();
+		List<KeyMetricsContainer> containers = new ArrayList<>();
 		write.lock();
 		try {
 
 			Iterator<Map.Entry<String, TimeMetricHolder>> iterator = timeMetricHolders.entrySet().iterator();
 			while (iterator.hasNext())
 			{
-				TimeMetricHolder timeMetricHolder = iterator.next().getValue();
-				String metricsTimeKey = timeMetricHolder.getMetricTimeKey();
-				List<Future> temp = timeMetricHolder.forceFlush(waitComplete);
-                if(waitComplete && temp.size() > 0 ){
-                    futures.addAll(temp);
-                }
+				Map.Entry<String, TimeMetricHolder> entry = iterator.next();
+				TimeMetricHolder timeMetricHolder = entry.getValue();
+				//只摘下待持久化容器，持久化提交放到锁外执行
+				timeMetricHolder.forceFlush(containers);
 				if(timeMetricHolder.isEmpty()){
-					emptyHolder.add(metricsTimeKey);
+					iterator.remove();
 				}
 
-			}
-			if(emptyHolder.size() > 0){//清理空过期holder
-				emptyHolder.forEach(timeMetricHolder -> {
-					timeMetricHolders.remove(timeMetricHolder);
-				});
 			}
 		}
 		finally {
 			write.unlock();
 		}
-        if(waitComplete && futures.size() > 0){
-            for(Future future:futures){
-                try {
-                    future.get();
-                } catch (InterruptedException e) {
-
-                } catch (ExecutionException e) {
-                    logger.error("",e);
-                }
-            }
-        }
+		List<Future> futures = persistentContainers(containers);
+		if(waitComplete){
+			MetricUtil.awaitFutures(futures);
+		}
 		logger.info("Force Flush timekeymetrics complete elapse:{} ms.",System.currentTimeMillis() - s);
 
 
 	}
 
 	/**
-	 * 强制执行所有指标数据持久化操作
+	 * 停止时持久化所有指标数据：锁内只摘下容器和清空holder，持久化提交在锁外执行
 	 */
 	private void stopTimeMetricHolder(){
+		List<KeyMetricsContainer> containers = new ArrayList<>();
 		write.lock();
 		try {
 
-			Iterator<Map.Entry<String, TimeMetricHolder>> iterator = timeMetricHolders.entrySet().iterator();
-			while (iterator.hasNext())			{
-				TimeMetricHolder timeMetricHolder = iterator.next().getValue();
-				timeMetricHolder.stopMetrics();
+			for(TimeMetricHolder timeMetricHolder:timeMetricHolders.values()){
+				containers.addAll(timeMetricHolder.drainContainers());
 			}
 
 			timeMetricHolders.clear();
@@ -264,7 +247,7 @@ public abstract class TimeKeyMetrics implements BaseMetrics {
 		finally {
 			write.unlock();
 		}
-
+		persistentContainers(containers);
 
 	}
     public TimeMetric metric(String metricsKey, MapData data, KeyMetricBuilder metricBuilder){
@@ -285,6 +268,9 @@ public abstract class TimeKeyMetrics implements BaseMetrics {
 		String metricsTimeKey = dateFormat.format(time);
 		String metricsSlotTime = dateFormat.format(slotTime);
 		TimeMetricHolder timeMetricHolder = null;
+		//锁内只收集需要刷写的容器，持久化提交统一放到锁外执行，避免持锁阻塞
+		List<KeyMetricsContainer> flushContainers = new ArrayList<>();
+		TimeMetric metric = null;
 		write.lock();
 		try {
 
@@ -300,12 +286,13 @@ public abstract class TimeKeyMetrics implements BaseMetrics {
 				timeMetricHolder.init();
 				timeMetricHolders.put(metricsTimeKey, timeMetricHolder);
 			}
-			TimeMetric metric = (TimeMetric) timeMetricHolder.metric(metricsKey, data, metricBuilder);
-			return metric;
+			metric = (TimeMetric) timeMetricHolder.metric(metricsKey, data, metricBuilder, flushContainers);
 		}
 		finally {
 			write.unlock();
 		}
+		persistentContainers(flushContainers);
+		return metric;
 
 
 
@@ -314,6 +301,21 @@ public abstract class TimeKeyMetrics implements BaseMetrics {
 	}
 	private void _persistent(Collection<KeyMetric> keyMetrics){
 		metricsPersistent.persistent(keyMetrics);
+	}
+
+	/**
+	 * 提交待持久化的容器，必须在释放write锁之后调用
+	 * @param containers
+	 * @return 持久化任务对应的Future列表，便于调用方按需等待完成
+	 */
+	private List<Future> persistentContainers(List<KeyMetricsContainer> containers){
+		if(containers == null || containers.size() == 0)
+			return Collections.emptyList();
+		List<Future> futures = new ArrayList<>(containers.size());
+		for(KeyMetricsContainer container:containers){
+			futures.add(metricsPersistent.persistent(container.getKeyMetric().values()));
+		}
+		return futures;
 	}
 	/**
 	 * 扫描达到时间窗口阈值的指标
@@ -327,7 +329,8 @@ public abstract class TimeKeyMetrics implements BaseMetrics {
 //		final Map<String,Map<String,TimeMetric>>  persistentData = new HashMap<String,Map<String,TimeMetric>>();
 		PersistentDataHolder persistentData = new PersistentDataHolder();
 		persistentData.init();
-		List<String> emptyHolder = new ArrayList<>();
+		//锁内只收集待持久化的容器，持久化提交统一放到锁外执行
+		List<KeyMetricsContainer> flushContainers = new ArrayList<>();
 		write.lock();
 		try {
 
@@ -335,7 +338,6 @@ public abstract class TimeKeyMetrics implements BaseMetrics {
 			while (iterator.hasNext())
 			{
 				TimeMetricHolder timeMetricHolder = iterator.next().getValue();
-				String metricsTimeKey = timeMetricHolder.getMetricTimeKey();
 
 				if(timeMetricHolder.needPersistent(slot)){
 
@@ -346,22 +348,18 @@ public abstract class TimeKeyMetrics implements BaseMetrics {
 							public boolean scanTimeMetric2Persistent(KeyMetric keyMetric) {
 								if (needPersistent(slot, keyMetric)) {
 									persistentData.addKeyMetric(keyMetric);
-//									if (persistentBatchsize > 0 && persistentData.size() >= persistentBatchsize) {//分批分段处理数据
-//										_persistent(persistentData.getPersistentData());
-//										persistentData.init();
-//									}
 									return true;
 								}
 								return false;
 							}
 						});
-						if (timeMetricHolder.isEmpty()) {
-							emptyHolder.add(metricsTimeKey);
-						}
 					}
 					else{//整个操已经到期，全部持久化
-						timeMetricHolder.persisteMetrics();
-						emptyHolder.add(metricsTimeKey);
+						timeMetricHolder.forceFlush(flushContainers);
+					}
+					if (timeMetricHolder.isEmpty()) {
+						//使用迭代器删除，避免在遍历过程中修改容器
+						iterator.remove();
 					}
 
 				}
@@ -370,18 +368,15 @@ public abstract class TimeKeyMetrics implements BaseMetrics {
 				}
 
 			}
-			if(persistentData != null && persistentData.size() > 0){
-				_persistent(persistentData.getPersistentData());
-				persistentData.clear();
-			}
-			if(emptyHolder.size() > 0){//清理空过期holder
-				emptyHolder.forEach(timeMetricHolder -> {
-					timeMetricHolders.remove(timeMetricHolder);
-				});
-			}
+
 		}
 		finally {
 			write.unlock();
+		}
+		persistentContainers(flushContainers);
+		if(persistentData.size() > 0){
+			_persistent(persistentData.getPersistentData());
+			persistentData.clear();
 		}
         if(logger.isDebugEnabled()) {
             long end = System.currentTimeMillis();

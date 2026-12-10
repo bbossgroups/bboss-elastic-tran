@@ -37,7 +37,7 @@ public class ScanTask implements Runnable{
 	private KeyMetricsPersistent metricsPersistent;
 	private TimeMetrics metrics;
 
-	private boolean stoped;
+	private volatile boolean stoped;
 	private MetricsThread metricsThread;
 	public void setMetricsThread(MetricsThread metricsThread) {
 		this.metricsThread = metricsThread;
@@ -73,10 +73,15 @@ public class ScanTask implements Runnable{
 			if(stoped) {
 				break;
 			}
-
-			Collection<KeyMetric> persistentMetrics = metrics.scanPersistentMetrics();
-			if(persistentMetrics.size() > 0)
-				metricsPersistent.persistent(persistentMetrics);
+			try {
+				Collection<KeyMetric> persistentMetrics = metrics.scanPersistentMetrics();
+				if(persistentMetrics.size() > 0)
+					metricsPersistent.persistent(persistentMetrics);
+			}
+			catch (Throwable e) {
+				//扫描/提交过程出现异常不允许中断扫描线程，否则后续指标将永远不会被持久化
+				logger.error("Scan persistent metrics failed, metrics will be scanned in next round.",e);
+			}
 
 		}
 //		Map<String, Map<String, TimeMetric>> persistentMetrics = metrics.getTimeKeyMetrics();

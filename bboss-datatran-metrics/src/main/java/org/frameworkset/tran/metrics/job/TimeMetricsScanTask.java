@@ -30,14 +30,14 @@ public class TimeMetricsScanTask extends Thread{
 	private static Logger logger = LoggerFactory.getLogger(TimeMetricsScanTask.class);
 	private MetricsConfig metricsConfig;
 	private TimeKeyMetrics metrics;
-	private boolean stoped;
+	private volatile boolean stoped;
 	public TimeMetricsScanTask(String tname){
 		super(tname);
 	}
 
 
 
-    private boolean started;
+    private volatile boolean started;
     public void start(){
         super.start();
         started = true;
@@ -45,7 +45,7 @@ public class TimeMetricsScanTask extends Thread{
     private Object stopScanLock = new Object();
 
 	public   void stopScan(){
-        if (!started || stoped)
+        if (stoped)
             return;
 		synchronized (stopScanLock) {
 			if (stoped)
@@ -76,8 +76,13 @@ public class TimeMetricsScanTask extends Thread{
 			if(stoped) {
 				break;
 			}
-
-			metrics.scanPersistentMetrics();
+			try {
+				metrics.scanPersistentMetrics();
+			}
+			catch (Throwable e) {
+				//扫描/提交过程出现异常不允许中断扫描线程，否则后续指标将永远不会被持久化
+				logger.error("Scan persistent timemetrics failed, metrics will be scanned in next round.",e);
+			}
 
 		}
 

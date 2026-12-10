@@ -36,9 +36,12 @@ import java.util.List;
  */
 public abstract class Metrics implements BaseMetrics {
     protected MetricsLogAPI metricsLogAPI;
-	private BaseMetrics baseMetrics;
+	private volatile BaseMetrics baseMetrics;
 	private List<MetricBuilder> metricBuilders;
-	private boolean inited;
+	/**
+	 * 初始化标记，需要保证多线程之间的可见性（双重检查锁）
+	 */
+	private volatile boolean inited;
 	private String metricsName ;
 	public static int MetricsType_KeyTimeMetircs = 0;
 	public static int MetricsType_TimeKeyMetircs = 1;
@@ -155,7 +158,9 @@ public abstract class Metrics implements BaseMetrics {
 			if(inited)
 				return;
 			builderMetrics();
-            metricsLogAPI = buildMetricsLogAPI();
+			//外部已经通过setMetricsLogAPI设置了自定义实现时保持用户设置，不再覆盖
+			if(metricsLogAPI == null)
+				metricsLogAPI = buildMetricsLogAPI();
 			if(metricsType == MetricsType_KeyTimeMetircs || metricsType == MetricsType_DEFAULT) {
 				KeyTimeMetrics baseMetrics = new KeyTimeMetrics() {
 					@Override

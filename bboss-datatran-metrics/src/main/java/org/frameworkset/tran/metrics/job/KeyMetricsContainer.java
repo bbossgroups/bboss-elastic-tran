@@ -44,23 +44,21 @@ public class KeyMetricsContainer  {
 	 */
 	private Map<String, KeyMetric> keyMetric = new LinkedHashMap<>();
 	public void scanPersistentMetrics(PersistentScanCallback persistentScanCallback){
-		List<String> removed = new ArrayList<>();
 		Iterator<Map.Entry<String, KeyMetric>> iterator = keyMetric.entrySet().iterator();
 		while(iterator.hasNext()){
 			Map.Entry<String, KeyMetric> entry = iterator.next();
 
 			if(persistentScanCallback.scanTimeMetric2Persistent(entry.getValue())){
-				removed.add(entry.getValue().getMetric());
+				/**
+				 * 必须使用容器的key删除，不能使用指标对象上的metric字段：
+				 * 指标对象的metric字段由具体KeyMetric的init方法决定，可能与容器key不一致，
+				 * 用metric字段删除会导致指标长期驻留内存并被重复持久化
+				 */
+				iterator.remove();
 			}
 			else{ //由于数据的顺序性，后续无需再判断
 				break;
 			}
-
-		}
-		if(removed.size() > 0){
-			removed.forEach(metricKey ->{
-				keyMetric.remove(metricKey);
-			});
 
 		}
 	}

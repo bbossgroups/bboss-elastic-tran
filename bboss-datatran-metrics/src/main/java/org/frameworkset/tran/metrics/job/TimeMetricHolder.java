@@ -27,7 +27,6 @@ import java.text.DateFormat;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
-import java.util.concurrent.Future;
 
 /**
  * <p>Description: </p>
@@ -84,7 +83,20 @@ public class TimeMetricHolder extends BaseKeyMetrics{
     public KeyMetric metric(String metricsKey, MapData data, KeyMetricBuilder metricBuilder){
         return metric(new MetricKey( metricsKey),  data,  metricBuilder);
     }
-    public KeyMetric metric(MetricKey metricsKey, MapData data, KeyMetricBuilder metricBuilder)  {
+    public KeyMetric metric(MetricKey metricsKey, MapData data, KeyMetricBuilder metricBuilder){
+        return metric(metricsKey, data, metricBuilder, null);
+    }
+
+    /**
+     * 计算指标
+     * @param metricsKey
+     * @param data
+     * @param metricBuilder
+     * @param flushContainers 非空时，把需要刷写的容器收集进去，由调用方在释放外层锁之后提交持久化，
+     *                        避免持锁执行可能阻塞的线程池提交动作；为null时直接提交
+     * @return
+     */
+    public KeyMetric metric(MetricKey metricsKey, MapData data, KeyMetricBuilder metricBuilder, List<KeyMetricsContainer> flushContainers)  {
 		if(!metricBuilder.validateData( data)){
 			if(logger.isDebugEnabled())
 				logger.debug("data validate failed:{}", SimpleStringUtil.object2json(data.getData()));
@@ -120,7 +132,10 @@ public class TimeMetricHolder extends BaseKeyMetrics{
 		keyMetric.increment(data);
 
 		if(persistent != null){
-			persistent(persistent);
+			if(flushContainers != null)
+				flushContainers.add(persistent);
+			else
+				persistent(persistent);
 		}
 
 
@@ -138,14 +153,8 @@ public class TimeMetricHolder extends BaseKeyMetrics{
 	 * 持久化所有到期的指标
 	 */
 	public void persisteMetrics(){
-		if (!keyMetricsContainerS0.isEmpty()) {
-			persistent(keyMetricsContainerS0);
-			keyMetricsContainerS0 = null;
-		}
-
-		if (!keyMetricsContainerS1.isEmpty()) {
-			persistent(keyMetricsContainerS1);
-			keyMetricsContainerS1 = null;
+		for(KeyMetricsContainer container:drainContainers()){
+			persistent(container);
 		}
 	}
 
@@ -154,27 +163,29 @@ public class TimeMetricHolder extends BaseKeyMetrics{
 	}
 
 	/**
-	 * 强制执行所有指标数据持久化操作
+	 * 把s0/s1中非空的容器摘下并重建容器，容器永远不会被置为null，
+	 * 保证后续forceFlush/isEmpty等调用不会出现空指针
+	 * @return 待持久化的容器
+	 */
+	public List<KeyMetricsContainer> drainContainers(){
+		List<KeyMetricsContainer> containers = new ArrayList<>(2);
+		if(!keyMetricsContainerS0.isEmpty()){
+			containers.add(keyMetricsContainerS0);
+			keyMetricsContainerS0 = buildKeyMetricsContainer();
+		}
+		if(!keyMetricsContainerS1.isEmpty()){
+			containers.add(keyMetricsContainerS1);
+			keyMetricsContainerS1 = buildKeyMetricsContainer();
+		}
+		return containers;
+	}
+
+	/**
+	 * 强制执行所有指标数据持久化操作，只摘下待持久化容器，由调用方在锁外提交持久化
 	 */
 
-	public List<Future> forceFlush(boolean waitComplete){
-        Future future = null;
-        List<Future> futures = new ArrayList<>();
-        if (!keyMetricsContainerS0.isEmpty()) {
-            future = persistent(keyMetricsContainerS0);
-            if(waitComplete)
-                futures.add(future);
-            keyMetricsContainerS0 = buildKeyMetricsContainer();
-        }
-
-        if (!keyMetricsContainerS1.isEmpty()) {
-            future = persistent(keyMetricsContainerS1);
-            if(waitComplete)
-                futures.add(future);
-            keyMetricsContainerS1 = buildKeyMetricsContainer();
-        }
-        return futures;
-
+	public void forceFlush(List<KeyMetricsContainer> containers){
+		containers.addAll(drainContainers());
 	}
 
 	public boolean isTimeWindowOlder(Date slotOldTime){
