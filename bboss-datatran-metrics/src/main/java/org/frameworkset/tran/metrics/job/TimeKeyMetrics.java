@@ -310,6 +310,10 @@ public abstract class TimeKeyMetrics implements BaseMetrics {
 		finally {
 			write.unlock();
 		}
+		/**
+		 * 容器已经通过分区交换从写入区摘除，持久化提交失败不能影响本次指标计算，
+		 * 由persistentContainers记录错误日志，避免把持久化线程池的异常抛给数据处理线程
+		 */
 		persistentContainers(flushContainers);
 		return metric;
 
@@ -323,18 +327,30 @@ public abstract class TimeKeyMetrics implements BaseMetrics {
 	}
 
 	/**
-	 * 提交待持久化的容器，必须在释放write锁之后调用
+	 * 提交待持久化的容器，必须在释放write锁之后调用。
+	 * 提交失败只记录错误日志：容器数据已经从写入区摘除，虽然无法落库，
+	 * 但不能把持久化线程池的异常抛给数据处理线程或者扫描线程
 	 * @param containers
-	 * @return 持久化任务对应的Future列表，便于调用方按需等待完成
+	 * @return 提交成功的持久化任务，便于调用方按需等待完成
 	 */
 	private List<Future> persistentContainers(List<KeyMetricsContainer> containers){
 		if(containers == null || containers.size() == 0)
 			return Collections.emptyList();
 		List<Future> futures = new ArrayList<>(containers.size());
 		for(KeyMetricsContainer container:containers){
-			futures.add(metricsPersistent.persistent(container.getKeyMetric().values()));
+			Future future = MetricUtil.persistentQuietly(metricsPersistent, container.getKeyMetric().values(), "TimeKeyMetrics");
+			if(future != null)
+				futures.add(future);
 		}
 		return futures;
+	}
+
+	/**
+	 * 当前线程是否持有指标写入锁，供TimeMetricHolder校验调用契约
+	 * @return
+	 */
+	boolean isWriteLockHeldByCurrentThread(){
+		return write.isHeldByCurrentThread();
 	}
 	/**
 	 * 扫描达到时间窗口阈值的指标

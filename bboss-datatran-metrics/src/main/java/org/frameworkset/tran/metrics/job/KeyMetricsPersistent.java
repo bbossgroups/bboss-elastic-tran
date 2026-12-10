@@ -23,6 +23,7 @@ import org.slf4j.LoggerFactory;
 import java.util.Collection;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Future;
+import java.util.concurrent.RejectedExecutionException;
 
 /**
  * <p>Description: </p>
@@ -39,7 +40,10 @@ public class KeyMetricsPersistent {
 	private int persistentWorkThreadQueue = 100;
 	private int persistentBlockedWaitTimeout = 0;
 	private int persistentWarnMultsRejects = 100;
-	private boolean stoped;
+	/**
+	 * 停止标记，需要保证刷写线程和停止线程之间的可见性
+	 */
+	private volatile boolean stoped;
 	private BaseMetrics persistent;
 	private String persistentName;
 	public KeyMetricsPersistent(){
@@ -82,18 +86,30 @@ public class KeyMetricsPersistent {
         if(stoped){
             throw new MetricsException("metrics persistent has stopped.");
         }
-		return executor.submit(new Runnable() {
-			@Override
-			public void run() {
-				persistent.persistent(persistentMetrics);
-				if(flushCallback != null) {
-					try {
-						flushCallback.callback();
-					} catch (Exception e) {
-						logger.error("flushCallback failed:", e);
+		if(executor == null){
+			throw new MetricsException("metrics persistent executor has not been initialized.");
+		}
+		try {
+			return executor.submit(new Runnable() {
+				@Override
+				public void run() {
+					persistent.persistent(persistentMetrics);
+					if(flushCallback != null) {
+						try {
+							flushCallback.callback();
+						} catch (Exception e) {
+							logger.error("flushCallback failed:", e);
+						}
 					}
 				}
-			}
-		});
+			});
+		}
+		catch (RejectedExecutionException e){
+			/**
+			 * stop()与persistent()并发时，线程池可能已经关闭，或者队列已满触发了拒绝策略，
+			 * 统一包装成MetricsException，调用方按"持久化已经停止"的语义处理
+			 */
+			throw new MetricsException("metrics persistent rejected,maybe has been stopped.", e);
+		}
 	}
 }

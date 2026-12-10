@@ -270,11 +270,14 @@ public abstract class TimeMetrics implements BaseMetrics{
 			}
 		}
 		/**
-		 * 线程池提交和等待全部放到锁外执行，避免持锁阻塞指标写入线程
+		 * 线程池提交和等待全部放到锁外执行，避免持锁阻塞指标写入线程；
+		 * 提交失败只记录错误日志，不能把持久化线程池的异常抛给调用方（作业完成回调线程）
 		 */
-		List<Future> futures = new ArrayList<>();
+		List<Future> futures = new ArrayList<>(batches.size());
 		for(List<KeyMetric> batch:batches){
-			futures.add(metricsPersistent.persistent(batch));
+			Future future = MetricUtil.persistentQuietly(metricsPersistent, batch, "TimeMetrics");
+			if(future != null)
+				futures.add(future);
 		}
 		if(waitComplete){
 			MetricUtil.awaitFutures(futures);

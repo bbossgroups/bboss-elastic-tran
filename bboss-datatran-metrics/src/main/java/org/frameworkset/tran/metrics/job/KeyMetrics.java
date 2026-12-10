@@ -113,7 +113,8 @@ public abstract class KeyMetrics extends BaseKeyMetrics implements BaseMetrics {
 			lock.unlock();
 		}
 		if(persistent != null){
-			persistent(persistent);
+			MetricUtil.persistentQuietly(metricsPersistent, persistent.getKeyMetric().values(), "KeyMetrics");
+//			persistent(persistent);
 		}
 
 

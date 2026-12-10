@@ -29,8 +29,8 @@ import java.util.Date;
 import java.util.List;
 
 /**
- * <p>Description: </p>
- * <p></p>
+ * <p>Description: Time-Key指标模型中单个时间窗口对应的指标容器</p>
+ * <p>holder自身不加锁，对s0/s1分区容器和指标的所有读写都必须在持有外层TimeKeyMetrics写锁的前提下进行</p>
  * <p>Copyright (c) 2020</p>
  * @Date 2022/8/20
  * @author biaoping.yin
@@ -80,15 +80,29 @@ public class TimeMetricHolder extends BaseKeyMetrics{
 		}
 		metric.init(data);
 	}
+    /**
+     * 计算指标，必须在持有TimeKeyMetrics写锁的前提下调用
+     * @param metricsKey
+     * @param data
+     * @param metricBuilder
+     * @return
+     */
     public KeyMetric metric(String metricsKey, MapData data, KeyMetricBuilder metricBuilder){
         return metric(new MetricKey( metricsKey),  data,  metricBuilder);
     }
+    /**
+     * 计算指标，必须在持有TimeKeyMetrics写锁的前提下调用
+     * @param metricsKey
+     * @param data
+     * @param metricBuilder
+     * @return
+     */
     public KeyMetric metric(MetricKey metricsKey, MapData data, KeyMetricBuilder metricBuilder){
         return metric(metricsKey, data, metricBuilder, null);
     }
 
     /**
-     * 计算指标
+     * 计算指标，必须在持有TimeKeyMetrics写锁的前提下调用
      * @param metricsKey
      * @param data
      * @param metricBuilder
@@ -101,7 +115,7 @@ public class TimeMetricHolder extends BaseKeyMetrics{
     }
 
     /**
-     * 计算指标
+     * 计算指标，必须在持有TimeKeyMetrics写锁的前提下调用
      * @param metricsKey
      * @param data
      * @param metricBuilder
@@ -110,6 +124,15 @@ public class TimeMetricHolder extends BaseKeyMetrics{
      * @return
      */
     KeyMetric metric(MetricKey metricsKey, MapData data, KeyMetricBuilder metricBuilder, List<KeyMetricsContainer> flushContainers, boolean validated)  {
+		/**
+		 * holder自身没有加锁，s0/s1分区容器的查找和交换依赖外层TimeKeyMetrics写锁保护，
+		 * 不在锁内调用会导致指标被交换走之后继续累加或者重复创建指标，
+		 * 这里直接拒绝调用，而不是静默产生错误的指标数据
+		 * todo needtest
+		 */
+		if(timeMetrics == null || !timeMetrics.isWriteLockHeldByCurrentThread()){
+			throw new IllegalStateException("TimeMetricHolder.metric must be called while holding the TimeKeyMetrics write lock.");
+		}
 		if(!validated && !metricBuilder.validateData( data)){
 			if(logger.isDebugEnabled())
 				logger.debug("data validate failed:{}", SimpleStringUtil.object2json(data.getData()));

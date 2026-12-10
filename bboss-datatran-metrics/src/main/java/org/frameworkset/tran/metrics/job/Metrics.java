@@ -134,6 +134,14 @@ public abstract class Metrics implements BaseMetrics {
 //	}
     @Override
 	public void forceFlush(boolean cleanMetricsKey,boolean waitComplete) {
+		/**
+		 * 指标计算器没有初始化成功时（init异常或者没有调用init），
+		 * 直接忽略刷写请求，不能因为空指针打断作业完成后的收尾流程
+		 */
+		if(baseMetrics == null){
+			logger.warn("metrics has not been initialized,ignore force flush.");
+			return;
+		}
 		baseMetrics.forceFlush( cleanMetricsKey,  waitComplete);
 	}
 	public void forceFlush() {
@@ -145,6 +153,13 @@ public abstract class Metrics implements BaseMetrics {
 		this.persistentDataHolderSize = persistentDataHolderSize;
 	}
 	public void stopMetrics(){
+		/**
+		 * 指标计算器没有初始化成功时直接忽略停止请求，避免收尾阶段抛出空指针异常
+		 */
+		if(baseMetrics == null){
+			logger.warn("metrics has not been initialized,ignore stop metrics.");
+			return;
+		}
         logger.info("Stop metrics begin......");
 		baseMetrics.stopMetrics();
         logger.info("Stop metrics completed.");

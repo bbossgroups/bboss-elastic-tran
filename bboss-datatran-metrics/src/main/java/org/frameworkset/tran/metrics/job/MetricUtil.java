@@ -23,6 +23,7 @@ import org.slf4j.LoggerFactory;
 
 import java.text.DateFormat;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
@@ -62,6 +63,25 @@ public abstract class MetricUtil {
 			catch (ExecutionException e){
 				logger.error("Metrics persistent failed.", e.getCause() != null ? e.getCause() : e);
 			}
+		}
+	}
+
+	/**
+	 * 提交持久化任务，提交失败（线程池已经停止或者触发拒绝策略）只记录日志，不向调用方抛出异常。
+	 * 调用方可能是数据处理线程，指标持久化属于附属流程，不能因为提交失败打断数据同步；
+	 * 容器数据此时已经从写入区摘除，失败意味着这部分指标无法落库，必须通过错误日志暴露出来。
+	 * @param metricsPersistent 持久化线程池
+	 * @param metrics 待持久化的指标数据
+	 * @param scene 提交场景描述，用于日志定位
+	 * @return 提交成功的持久化任务，提交失败返回null
+	 */
+	public static Future persistentQuietly(KeyMetricsPersistent metricsPersistent, Collection<KeyMetric> metrics, String scene){
+		try {
+			return metricsPersistent.persistent(metrics);
+		}
+		catch (Throwable e){
+			logger.error("Submit metrics persistent failed,scene:{},metrics size:{}", scene, metrics != null ? metrics.size() : 0, e);
+			return null;
 		}
 	}
 
