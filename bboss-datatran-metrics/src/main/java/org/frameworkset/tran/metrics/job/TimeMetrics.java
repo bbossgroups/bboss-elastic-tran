@@ -39,7 +39,7 @@ import java.util.concurrent.locks.ReentrantReadWriteLock;
  * @author biaoping.yin
  * @version 1.0
  */
-public abstract class TimeMetrics implements BaseMetrics{
+public abstract class TimeMetrics  extends BaseTimeMetrics{
 	private String metricsName = "TimeMetrics";
 	private ReadWriteLock lock = new ReentrantReadWriteLock();
 	private Lock read = lock.readLock();
@@ -133,10 +133,7 @@ public abstract class TimeMetrics implements BaseMetrics{
 	}
 
 	private static Logger logger = LoggerFactory.getLogger(TimeMetrics.class);
-	public DateFormat getMetricsTimeKeyFormat(MapData data){
-
-        return MetricUtil.getMetricsTimeKeyFormat(this.timeWindowType,data);
-	}
+	 
     public TimeMetric metric(String metricsKey, MapData data, KeyMetricBuilder metricBuilder){
         return metric(new MetricKey( metricsKey),   data,   metricBuilder);
     }
@@ -202,41 +199,8 @@ public abstract class TimeMetrics implements BaseMetrics{
 	private MetricsThread metricsThread;
 	private KeyMetricsPersistent metricsPersistent;
 	private MetricsConfig metricsConfig;
+  
 
-	public int getTimeWindowType() {
-		return timeWindowType;
-	}
-
-	public void setTimeWindowType(int timeWindowType) {
-		this.timeWindowType = timeWindowType;
-	}
-
-	private int timeWindowType = MetricsConfig.TIME_WINDOW_TYPE_MINUTE;
-	/**
-	 * 持久化数据扫描时间间隔，单位:毫秒
-	 */
-	private long scanInterval = 5000l;
-	/**
-	 * 持久化数据驻留时间窗口，单位：秒，默认5分钟
-	 */
-	private int timeWindows = 60;
-	/**
-	 * 设置持久化数据扫描窗口，单位：秒
-	 */
-	public void setTimeWindows(int timeWindows) {
-		this.timeWindows = timeWindows;
-	}
-	/**
-	 * 设置持久化数据扫描时间间隔，单位:毫秒
-	 */
-	public void setScanInterval(long scanInterval) {
-		this.scanInterval = scanInterval;
-	}
-	private int persistentDataHolderSize = 5000;
-
-	public void setPersistentDataHolderSize(int persistentDataHolderSize) {
-		this.persistentDataHolderSize = persistentDataHolderSize;
-	}
 
 	/**
 	 * 强制将指标持久化

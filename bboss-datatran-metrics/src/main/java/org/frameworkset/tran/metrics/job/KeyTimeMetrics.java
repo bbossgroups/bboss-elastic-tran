@@ -39,7 +39,7 @@ import java.util.concurrent.locks.ReentrantReadWriteLock;
  * @author biaoping.yin
  * @version 1.0
  */
-public abstract class KeyTimeMetrics implements BaseMetrics {
+public abstract class KeyTimeMetrics   extends BaseTimeMetrics {
 	private String metricsName = "KeyTimeMetrics";
 	private ReadWriteLock lock = new ReentrantReadWriteLock();
 	private Lock read = lock.readLock();
@@ -106,11 +106,7 @@ public abstract class KeyTimeMetrics implements BaseMetrics {
 		}
 		return metric;
 	}
-	private int persistentDataHolderSize = 5000;
-
-	public void setPersistentDataHolderSize(int persistentDataHolderSize) {
-		this.persistentDataHolderSize = persistentDataHolderSize;
-	}
+ 
 
 	public void persistentOlder(Map<String,Map<String, TimeMetric>> timeMetricsOlder){
 		if(timeMetricsOlder == null || timeMetricsOlder.isEmpty())
@@ -218,10 +214,7 @@ public abstract class KeyTimeMetrics implements BaseMetrics {
 	}
 
 	private static Logger logger = LoggerFactory.getLogger(KeyTimeMetrics.class);
-	public DateFormat getMetricsTimeKeyFormat(MapData data){
 
-        return MetricUtil.getMetricsTimeKeyFormat(this.timeWindowType,data);
-	}
     public TimeMetric metric(String metricsKey, MapData data, KeyMetricBuilder metricBuilder)  {
         return metric(new MetricKey( metricsKey),  data,  metricBuilder);
     }
@@ -289,35 +282,7 @@ public abstract class KeyTimeMetrics implements BaseMetrics {
 	private KeyTimeScanTask metricsThread;
 	private MetricsConfig metricsConfig;
 	private KeyMetricsPersistent metricsPersistent;
-	public int getTimeWindowType() {
-		return timeWindowType;
-	}
-
-	public void setTimeWindowType(int timeWindowType) {
-		this.timeWindowType = timeWindowType;
-	}
-
-	private int timeWindowType = MetricsConfig.TIME_WINDOW_TYPE_MINUTE;
-	/**
-	 * 持久化数据扫描时间间隔，单位:毫秒
-	 */
-	private long scanInterval = 5000l;
-	/**
-	 * 持久化数据驻留时间窗口，单位：秒，默认5分钟
-	 */
-	private int timeWindows = 60;
-	/**
-	 * 设置持久化数据扫描窗口，单位：秒
-	 */
-	public void setTimeWindows(int timeWindows) {
-		this.timeWindows = timeWindows;
-	}
-	/**
-	 * 设置持久化数据扫描时间间隔，单位:毫秒
-	 */
-	public void setScanInterval(long scanInterval) {
-		this.scanInterval = scanInterval;
-	}
+	
 
 	public void init(){
 		timeMetrics0 = new HashMap<String, Map<String, TimeMetric>>();

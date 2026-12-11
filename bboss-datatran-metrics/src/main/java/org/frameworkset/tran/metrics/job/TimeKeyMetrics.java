@@ -26,7 +26,6 @@ import org.slf4j.LoggerFactory;
 
 import java.text.DateFormat;
 import java.util.*;
-import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Future;
 import java.util.concurrent.locks.ReentrantLock;
 
@@ -38,7 +37,7 @@ import java.util.concurrent.locks.ReentrantLock;
  * @author biaoping.yin
  * @version 1.0
  */
-public abstract class TimeKeyMetrics implements BaseMetrics {
+public abstract class TimeKeyMetrics extends BaseTimeMetrics {
 	private String metricsName = "TimeKeyMetrics";
 
 	/**
@@ -81,37 +80,7 @@ public abstract class TimeKeyMetrics implements BaseMetrics {
 	private TimeMetricsScanTask metricsThread;
 	private MetricsConfig metricsConfig;
 	private KeyMetricsPersistent metricsPersistent;
-
-	public int getTimeWindowType() {
-		return timeWindowType;
-	}
-
-	public void setTimeWindowType(int timeWindowType) {
-		this.timeWindowType = timeWindowType;
-	}
-
-	private int timeWindowType = MetricsConfig.TIME_WINDOW_TYPE_MINUTE;
-	/**
-	 * 持久化数据扫描时间间隔，单位:毫秒
-	 */
-	private long scanInterval = 5000L;
-	/**
-	 * 持久化数据驻留时间窗口，单位：秒，默认5分钟
-	 */
-	private int timeWindows = 60;
-	/**
-	 * 设置持久化数据扫描窗口，单位：秒
-	 */
-	public void setTimeWindows(int timeWindows) {
-		this.timeWindows = timeWindows;
-	}
-	/**
-	 * 设置持久化数据扫描时间间隔，单位:毫秒
-	 */
-	public void setScanInterval(long scanInterval) {
-		this.scanInterval = scanInterval;
-	}
-
+ 
 	public void init(){
 		MetricsConfig metricsConfig = new MetricsConfig();
 		metricsConfig.setScanInterval(scanInterval);
@@ -150,25 +119,7 @@ public abstract class TimeKeyMetrics implements BaseMetrics {
 	private boolean needPersistent(Date slot, KeyMetric metric){
 		return metric.getSlotTime().before(slot);
 	}
-
-
-	public DateFormat getMetricsTimeKeyFormat(MapData data){
-//		if(this.timeWindowType == MetricsConfig.TIME_WINDOW_TYPE_MINUTE) {
-//			return data.getMinuteFormat();
-//		}
-//		else if(this.timeWindowType == MetricsConfig.TIME_WINDOW_TYPE_SECOND)
-//			return data.getSecondFormat();
-//		else if(this.timeWindowType == MetricsConfig.TIME_WINDOW_TYPE_HOUR)
-//			return data.getHourFormat();
-//		else if(this.timeWindowType == MetricsConfig.TIME_WINDOW_TYPE_DAY)
-//			return data.getDayFormat();
-//		else if(this.timeWindowType == MetricsConfig.TIME_WINDOW_TYPE_WEEK)
-//			return data.getWeekFormat();
-//		else if(this.timeWindowType == MetricsConfig.TIME_WINDOW_TYPE_MONTH)
-//			return data.getMonthFormat();
-//		return data.getMinuteFormat();
-        return MetricUtil.getMetricsTimeKeyFormat(this.timeWindowType,data);
-	}
+ 
     private boolean stoped;
     private Object stopLock = new Object();
     @Override

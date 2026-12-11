@@ -140,8 +140,47 @@ public abstract class MetricUtil {
 		}
 		return chanId;
 	}
-
+	
+	/**
+	 * 如果外部没有设置日期格式，则进行初始化，所有类型都会设置年份格式
+	 * @param timeWindowType
+	 * @param mapData
+	 */
+	private static void initDateFormat(int timeWindowType,MapData mapData){
+	 
+		if(mapData.getYearFormat() != null){
+			return;
+		}
+		mapData.setYearFormat(MetricsConfig.getYearFormat());
+		if(timeWindowType == MetricsConfig.TIME_WINDOW_TYPE_YEAR){
+			return;
+		}
+		mapData.setMonthFormat(MetricsConfig.getMonthFormat());
+		if(timeWindowType == MetricsConfig.TIME_WINDOW_TYPE_MONTH){
+			return;
+		}
+		mapData.setWeekFormat(MetricsConfig.getWeekFormat());
+		if(timeWindowType == MetricsConfig.TIME_WINDOW_TYPE_WEEK){
+			return;
+		}
+		mapData.setDayFormat(MetricsConfig.getDayFormat());
+		if(timeWindowType == MetricsConfig.TIME_WINDOW_TYPE_DAY){
+			return;
+		}
+		mapData.setHourFormat(MetricsConfig.getHourFormat());
+		if(timeWindowType == MetricsConfig.TIME_WINDOW_TYPE_HOUR){
+			return;
+		}
+		mapData.setMinuteFormat(MetricsConfig.getMinuteFormat());
+		
+		if(timeWindowType == MetricsConfig.TIME_WINDOW_TYPE_MINUTE){
+			return;
+		}
+		
+		mapData.setSecondFormat(MetricsConfig.getSecondFormat());
+	}
     public static DateFormat getMetricsTimeKeyFormat(int timeWindowType,MapData data){
+		initDateFormat(  timeWindowType,  data);
         if(timeWindowType == MetricsConfig.TIME_WINDOW_TYPE_MINUTE)
             return data.getMinuteFormat();
         else if(timeWindowType == MetricsConfig.TIME_WINDOW_TYPE_SECOND)
